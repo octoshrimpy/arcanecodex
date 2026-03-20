@@ -1,0 +1,133 @@
+# ╔═══════════════════════════════════════════════════════════════╗
+# ║                    ARCANE CODEX CONFIG                       ║
+# ╚═══════════════════════════════════════════════════════════════╝
+
+# ─── Codex ───
+codex:
+  # Enchantments every player starts with (enchantment:level)
+  starting_knowledge:
+    - "unbreaking:1"
+    - "sharpness:1"
+    - "protection:1"
+    - "efficiency:1"
+    - "power:1"
+
+# ─── Knowledge Altar ───
+knowledge_altar:
+  experimentation_base_chance: 0.40   # 40% base success rate
+  bookshelf_bonus_per_book: 0.05      # +5% per enchanted book in nearby chiseled bookshelves
+  bookshelf_max_radius: 4             # Max distance (blocks) for bookshelf detection
+
+# ─── Enchanting Table ───
+enchanting_table:
+  enabled: true
+  max_level: 2                        # Cap enchantments at this tier
+
+# ─── Smithing Table Enchanting ───
+enchanting:
+  essence_per_level: 1                # Essence dust per enchantment level
+  mending_2_extra_ender_essence: 2    # Additional Ender Essence for Mending II
+
+# ─── Catalysts ───
+catalysts:
+  lapis: 1                            # Lapis Lazuli item → max level I
+  lapis_block: 2                      # Lapis Block → max level II
+  amethyst_block: 3                   # Amethyst Block → max level III
+  emerald_block: 4                    # Emerald Block → max level IV
+  diamond_block: 5                    # Diamond Block → max level V
+
+# ─── Grindstone ───
+grindstone:
+  essence_per_level: 1                # Dust returned per enchantment level stripped
+  resets_anvil_counter: true          # Reset prior work penalty on grind
+
+# ─── Anvil ───
+anvil:
+  prior_work_penalty: false           # Disable vanilla prior work penalty
+  max_cost: 50                        # Max XP level cost per operation
+  repair_cost: 5                      # Flat repair cost (levels)
+  rename_cost: 1                      # Flat rename cost
+  book_cost_per_level: 2              # Per enchantment level from book
+  combine_cost_per_enchant: 3         # Per enchantment when combining items
+  durability_uses: 100                # Anvil uses before breaking
+
+# ─── Chisel ───
+chisel:
+  durability: 64                      # Uses before chisel breaks
+  returns_book: true                  # true = extract to book, false = destroy enchantment
+  success_chance: 0.50                # 50% chance: full-level book
+  partial_chance: 0.30                # 30% chance: book at one level lower (dust if level I)
+                                      # remaining 20%: complete fail, returns essence dust only
+
+# ─── Transmutation ───
+transmutation:
+  preserve_enchantments: true
+  preserve_durability_percent: true
+  preserve_trims: true
+  copper_gear_enabled: true
+  material_traits_enabled: true
+
+# ─── Templates ───
+templates:
+  duplication_material_count: 7       # School materials needed for duplication
+  duplication_diamond_cost: 1         # Diamonds needed for duplication
+
+# ─── Loot Tables ───
+loot:
+  template_chance_per_chest: 0.35     # 35% chance per structure chest
+  # Per-structure overrides in loot_tables.yml
+
+# ─── Material Traits ───
+traits:
+  wood_leather:
+    name: "Abundant"
+    repair_cost_levels: 0
+  stone_chain:
+    name: "Sturdy"
+    durability_reduction_percent: 10
+  copper:
+    name: "Conductive"
+    channeling_on_all_weapons: true
+  iron:
+    name: "Reliable"
+    # No special effect — the baseline material
+  gold:
+    name: "Lustrous"
+    bonus_enchantment_slots: 1
+  diamond:
+    name: "Prismatic"
+    xp_bonus_percent: 10
+  netherite:
+    name: "Unyielding"
+    fire_immune: true
+    knockback_resistance: 0.1         # Per armor piece
+
+# ─── Rituals ───
+# Every ritual that grants permanent knowledge costs XP levels and max hearts.
+# Max hearts recover gradually — one heart at a time over the recovery period.
+# Sacrifices stack: performing a second ritual during recovery adds penalties.
+rituals:
+  hearts_per_level: 2                  # Max hearts removed per enchantment level
+  xp_per_level: 5                      # XP levels consumed per enchantment level
+  recovery_minutes_per_level: 3        # Minutes until hearts fully recover (per level)
+  book_crafting:
+    essence_per_level: 1               # Essence dust per enchantment level
+    requires_catalyst: true            # Must supply a catalyst matching the enchantment tier
+
+# ─── Mob Essence Drops ───
+mob_drops:
+  enabled: true
+  base_chance: 0.03                   # 3% drop chance
+  # Mob type → essence type mappings
+  mappings:
+    ZOMBIE: combat
+    SKELETON: ranged
+    CREEPER: defense
+    SPIDER: combat
+    ENDERMAN: ender
+    BLAZE: nether
+    WITCH: arcane
+    GUARDIAN: aquatic
+    PHANTOM: movement
+    PIGLIN: nether
+    WARDEN: ender

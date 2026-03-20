@@ -1,0 +1,51 @@
+name: ArcaneCodex
+version: '${version}'
+main: com.arcanecodex.ArcaneCodex
+api-version: '1.21'
+description: '${description}'
+author: octoshrimpy
+website: https://github.com/octoshrimpy/arcanecodex
+
+commands:
+  codex:
+    description: ArcaneCodex admin and player commands
+    usage: /codex <subcommand> [args]
+    permission: arcanecodex.use
+
+permissions:
+  arcanecodex.use:
+    description: Use the Codex, Knowledge Altar, and enchanting flow
+    default: true
+  arcanecodex.transmute:
+    description: Use material transmutation
+    default: true
+  arcanecodex.chisel:
+    description: Use the Enchantment Chisel
+    default: true
+  arcanecodex.admin:
+    description: All admin commands
+    default: op
+    children:
+      arcanecodex.admin.reload: true
+      arcanecodex.admin.give: true
+      arcanecodex.admin.learn: true
+      arcanecodex.admin.resetcodex: true
+      arcanecodex.admin.inspectcodex: true
+  arcanecodex.admin.reload:
+    description: Reload plugin configuration
+    default: op
+  arcanecodex.admin.give:
+    description: Give templates, essence, and custom items to players
+    default: op
+  arcanecodex.admin.learn:
+    description: Force-grant enchantment knowledge to a player
+    default: op
+  arcanecodex.admin.resetcodex:
+    description: Reset a player's Codex knowledge
+    default: op
+  arcanecodex.admin.inspectcodex:
+    description: View another player's Codex data
+    default: op
+  arcanecodex.bypass.studycost:
+    description: Study templates without consuming them
+    default: false

@@ -1,0 +1,146 @@
+# ╔═══════════════════════════════════════════════════════════════╗
+# ║              ARCANE CODEX — STRUCTURE LOOT TABLES            ║
+# ╚═══════════════════════════════════════════════════════════════╝
+#
+# Defines which Enchantment Templates can be found in which structures.
+# Format: enchantment_name:min_level-max_level (or just :level for single level)
+#
+# The template_chance from config.yml controls per-chest probability.
+# When a chest rolls a template, it picks randomly from the structure's pool.
+
+structures:
+
+  village:
+    weight: 1.0     # Multiplier on base template_chance
+    templates:
+      - "sharpness:1-2"
+      - "protection:1-2"
+      - "efficiency:1-2"
+      - "unbreaking:1-2"
+
+  pillager_outpost:
+    weight: 1.0
+    templates:
+      - "sharpness:1-2"
+      - "protection:1-2"
+      - "efficiency:1-2"
+      - "unbreaking:1-2"
+
+  mineshaft:
+    weight: 1.2
+    templates:
+      - "efficiency:2-3"
+      - "fortune:1-2"
+      - "silk_touch:1"
+      - "fire_protection:1-2"
+
+  ruined_portal:
+    weight: 1.2
+    templates:
+      - "efficiency:2-3"
+      - "fortune:1-2"
+      - "silk_touch:1"
+      - "fire_protection:1-2"
+
+  desert_temple:
+    weight: 1.3
+    templates:
+      - "fire_aspect:1-2"
+      - "blast_protection:1-3"
+      - "thorns:1-2"
+
+  jungle_temple:
+    weight: 1.3
+    templates:
+      - "fire_aspect:1-2"
+      - "blast_protection:1-3"
+      - "thorns:1-2"
+
+  shipwreck:
+    weight: 1.4
+    templates:
+      - "aqua_affinity:1"
+      - "respiration:1-3"
+      - "depth_strider:1-3"
+      - "impaling:1-4"
+      - "channeling:1"
+      - "loyalty:1-3"
+      - "riptide:1-3"
+
+  underwater_ruin:
+    weight: 1.3
+    templates:
+      - "aqua_affinity:1"
+      - "respiration:1-2"
+      - "depth_strider:1-2"
+      - "impaling:1-3"
+
+  stronghold:
+    weight: 1.5
+    templates:
+      - "sharpness:3-4"
+      - "protection:3-4"
+      - "unbreaking:3"
+
+  nether_fortress:
+    weight: 1.5
+    templates:
+      - "fire_aspect:2"
+      - "fire_protection:3-4"
+      - "soul_speed:1-3"
+      - "smite:3-5"
+
+  bastion_remnant:
+    weight: 1.5
+    templates:
+      - "protection:3-4"
+      - "knockback:2"
+      - "looting:2-3"
+      - "piercing:4"
+
+  trial_chamber:
+    weight: 1.6
+    templates:
+      - "density:1-3"
+      - "breach:1-4"
+      - "wind_burst:1-3"
+
+  end_city:
+    weight: 1.8
+    templates:
+      - "sharpness:5"
+      - "protection:4"
+      - "efficiency:5"
+      - "mending:2"
+      - "unbreaking:3"
+
+  ancient_city:
+    weight: 1.8
+    templates:
+      - "swift_sneak:1-3"
+      - "soul_speed:3"
+      - "mending:1"
+
+  woodland_mansion:
+    weight: 1.6
+    templates:
+      - "infinity:1"
+      - "power:4-5"
+      - "flame:1"
+      - "punch:2"
+      - "multishot:1"
+      - "quick_charge:3"
+
+  dungeon:
+    weight: 1.2
+    templates:
+      - "feather_falling:3-4"
+      - "fortune:3"
+      - "luck_of_the_sea:3"
+      - "lure:3"
+
+  igloo:
+    weight: 1.2
+    templates:
+      - "frost_walker:1-2"
+      - "sweeping_edge:1-3"

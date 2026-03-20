@@ -1,0 +1,118 @@
+# ╔═══════════════════════════════════════════════════════════════╗
+# ║          ARCANE CODEX — EXPERIMENTATION DERIVATIONS          ║
+# ╚═══════════════════════════════════════════════════════════════╝
+#
+# Defines valid experimentation paths at the Knowledge Altar.
+# Players combine two essence types (or enchanted books) to attempt
+# discovering a new enchantment.
+#
+# Format:
+#   - inputs: [essence_type_1, essence_type_2]  (order doesn't matter)
+#     output: enchantment_name
+#     level: max level discoverable via this path
+#     chance_modifier: multiplier on base experimentation chance (optional, default 1.0)
+#
+# Players must already know at least one enchantment from each input school
+# to attempt the derivation.
+
+derivations:
+
+  # ─── Combat Derivations ───
+  - inputs: ["combat", "nether"]
+    output: "smite"
+    level: 2
+  - inputs: ["combat", "combat"]
+    output: "sweeping_edge"
+    level: 1
+  - inputs: ["combat", "movement"]
+    output: "knockback"
+    level: 1
+  - inputs: ["combat", "arcane"]
+    output: "looting"
+    level: 1
+
+  # ─── Defense Derivations ───
+  - inputs: ["defense", "nether"]
+    output: "fire_protection"
+    level: 2
+  - inputs: ["defense", "combat"]
+    output: "thorns"
+    level: 1
+  - inputs: ["defense", "ranged"]
+    output: "projectile_protection"
+    level: 2
+  - inputs: ["defense", "mining"]
+    output: "blast_protection"
+    level: 2
+
+  # ─── Mining Derivations ───
+  - inputs: ["mining", "arcane"]
+    output: "silk_touch"
+    level: 1
+  - inputs: ["mining", "mining"]
+    output: "fortune"
+    level: 2
+    chance_modifier: 0.8  # Slightly harder — Fortune is powerful
+
+  # ─── Ranged Derivations ───
+  - inputs: ["ranged", "movement"]
+    output: "infinity"
+    level: 1
+    chance_modifier: 0.6  # Hard to derive — Infinity is strong
+  - inputs: ["ranged", "combat"]
+    output: "piercing"
+    level: 2
+  - inputs: ["ranged", "nether"]
+    output: "flame"
+    level: 1
+  - inputs: ["ranged", "ranged"]
+    output: "quick_charge"
+    level: 1
+
+  # ─── Aquatic Derivations ───
+  - inputs: ["aquatic", "ranged"]
+    output: "riptide"
+    level: 1
+  - inputs: ["aquatic", "arcane"]
+    output: "luck_of_the_sea"
+    level: 2
+  - inputs: ["aquatic", "combat"]
+    output: "impaling"
+    level: 2
+  - inputs: ["aquatic", "aquatic"]
+    output: "respiration"
+    level: 2
+
+  # ─── Movement Derivations ───
+  - inputs: ["movement", "defense"]
+    output: "feather_falling"
+    level: 2
+  - inputs: ["movement", "aquatic"]
+    output: "depth_strider"
+    level: 2
+  - inputs: ["movement", "nether"]
+    output: "soul_speed"
+    level: 1
+
+  # ─── Arcane Derivations ───
+  - inputs: ["arcane", "arcane"]
+    output: "unbreaking"
+    level: 2
+  - inputs: ["arcane", "aquatic"]
+    output: "lure"
+    level: 2
+
+  # ─── Nether Derivations ───
+  - inputs: ["nether", "combat"]
+    output: "fire_aspect"
+    level: 1
+
+  # ─── Ender Derivations ───
+  - inputs: ["ender", "movement"]
+    output: "swift_sneak"
+    level: 1
+    chance_modifier: 0.5  # Rare — late-game enchantment
+  - inputs: ["ender", "arcane"]
+    output: "mending"
+    level: 1
+    chance_modifier: 0.3  # Very rare — Mending is gated
