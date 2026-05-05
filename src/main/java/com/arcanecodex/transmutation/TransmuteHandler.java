@@ -2,12 +2,18 @@ package com.arcanecodex.transmutation;
 
 import com.arcanecodex.ArcaneCodex;
 import com.arcanecodex.transmutation.MaterialLadder.Tier;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.Damageable;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
 
 /**
  * Core transmutation logic — transforms items between material tiers
@@ -29,11 +35,21 @@ public class TransmuteHandler {
     private final NamespacedKey upgradeTemplateKey;
     private final NamespacedKey downgradeTemplateKey;
 
+    /** PDC keys that should NOT be copied during transferProperties */
+    private final Set<NamespacedKey> excludedPdcKeys;
+
     public TransmuteHandler(ArcaneCodex plugin) {
         this.plugin = plugin;
         this.originalMaterialKey = plugin.key("original_material");
         this.upgradeTemplateKey = plugin.key("upgrade_template");
         this.downgradeTemplateKey = plugin.key("downgrade_template");
+        this.excludedPdcKeys = Set.of(
+                originalMaterialKey,
+                plugin.key("copper_gear"),
+                plugin.key("copper_type"),
+                plugin.key("oxidation_stage"),
+                plugin.key("material_trait")
+        );
     }
 
     /**
@@ -60,21 +76,9 @@ public class TransmuteHandler {
         }
 
         // Create the transmuted item
-        ItemStack result;
-
-        if (targetTier == Tier.COPPER) {
-            // Copper gear is custom — delegate to CopperGear
-            result = plugin.getCopperGear().createCopperEquivalent(sourceItem);
-        } else if (currentTier == Tier.COPPER) {
-            // Transmuting FROM copper back to vanilla
-            Material equivalent = ladder.getEquivalentMaterial(sourceItem, targetTier);
-            if (equivalent == null) return null;
-            result = new ItemStack(equivalent);
-        } else {
-            Material equivalent = ladder.getEquivalentMaterial(sourceItem, targetTier);
-            if (equivalent == null) return null;
-            result = new ItemStack(equivalent);
-        }
+        Material equivalent = ladder.getEquivalentMaterial(sourceItem, targetTier);
+        if (equivalent == null) return null;
+        ItemStack result = new ItemStack(equivalent);
 
         // Transfer properties
         transferProperties(sourceItem, result);
@@ -124,17 +128,25 @@ public class TransmuteHandler {
             resultMeta.displayName(sourceMeta.displayName());
         }
 
-        // Lore
+        // Lore — filter out trait lines ("⬥ ") since applyTrait() will re-add for the new tier
         if (sourceMeta.hasLore()) {
-            resultMeta.lore(sourceMeta.lore());
+            PlainTextComponentSerializer plain = PlainTextComponentSerializer.plainText();
+            List<Component> filteredLore = new ArrayList<>();
+            for (Component line : sourceMeta.lore()) {
+                String text = plain.serialize(line);
+                if (text.startsWith("⬥ ")) continue;
+                filteredLore.add(line);
+            }
+            if (!filteredLore.isEmpty()) {
+                resultMeta.lore(filteredLore);
+            }
         }
 
-        // Copy PDC data (except our own keys that need updating)
+        // Copy PDC data, excluding keys managed by transmutation/copper/trait systems
         var sourcePdc = sourceMeta.getPersistentDataContainer();
         var resultPdc = resultMeta.getPersistentDataContainer();
         for (NamespacedKey key : sourcePdc.getKeys()) {
-            // Skip keys we'll set ourselves
-            if (key.equals(originalMaterialKey)) continue;
+            if (excludedPdcKeys.contains(key)) continue;
 
             // Copy string values (most common)
             String strVal = sourcePdc.get(key, PersistentDataType.STRING);
@@ -222,8 +234,18 @@ public class TransmuteHandler {
                 net.kyori.adventure.text.Component.text("Use at the Smithing Table", net.kyori.adventure.text.format.NamedTextColor.DARK_GRAY)
                         .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false),
                 net.kyori.adventure.text.Component.text("All enchantments preserved", net.kyori.adventure.text.format.NamedTextColor.DARK_GRAY)
+                        .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false),
+                net.kyori.adventure.text.Component.empty(),
+                net.kyori.adventure.text.Component.text("Right slot: block of the target tier", net.kyori.adventure.text.format.NamedTextColor.GRAY)
+                        .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false),
+                net.kyori.adventure.text.Component.text("Oak Planks / Cobblestone / Copper Block", net.kyori.adventure.text.format.NamedTextColor.DARK_GRAY)
+                        .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false),
+                net.kyori.adventure.text.Component.text("Iron Block / Gold Block / Diamond Block", net.kyori.adventure.text.format.NamedTextColor.DARK_GRAY)
+                        .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false),
+                net.kyori.adventure.text.Component.text("Netherite Ingot", net.kyori.adventure.text.format.NamedTextColor.DARK_GRAY)
                         .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false)
         ));
+        meta.addItemFlags(org.bukkit.inventory.ItemFlag.HIDE_ADDITIONAL_TOOLTIP);
         meta.getPersistentDataContainer().set(upgradeTemplateKey, PersistentDataType.BYTE, (byte) 1);
         item.setItemMeta(meta);
         return item;
@@ -245,8 +267,18 @@ public class TransmuteHandler {
                 net.kyori.adventure.text.Component.text("Use at the Smithing Table", net.kyori.adventure.text.format.NamedTextColor.DARK_GRAY)
                         .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false),
                 net.kyori.adventure.text.Component.text("All enchantments preserved", net.kyori.adventure.text.format.NamedTextColor.DARK_GRAY)
+                        .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false),
+                net.kyori.adventure.text.Component.empty(),
+                net.kyori.adventure.text.Component.text("Right slot: block of the target tier", net.kyori.adventure.text.format.NamedTextColor.GRAY)
+                        .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false),
+                net.kyori.adventure.text.Component.text("Oak Planks / Cobblestone / Copper Block", net.kyori.adventure.text.format.NamedTextColor.DARK_GRAY)
+                        .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false),
+                net.kyori.adventure.text.Component.text("Iron Block / Gold Block / Diamond Block", net.kyori.adventure.text.format.NamedTextColor.DARK_GRAY)
+                        .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false),
+                net.kyori.adventure.text.Component.text("Netherite Ingot", net.kyori.adventure.text.format.NamedTextColor.DARK_GRAY)
                         .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false)
         ));
+        meta.addItemFlags(org.bukkit.inventory.ItemFlag.HIDE_ADDITIONAL_TOOLTIP);
         meta.getPersistentDataContainer().set(downgradeTemplateKey, PersistentDataType.BYTE, (byte) 1);
         item.setItemMeta(meta);
         return item;

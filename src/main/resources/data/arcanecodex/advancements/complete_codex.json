@@ -1,0 +1,15 @@
+{
+  "parent": "arcanecodex:school_arcane",
+  "display": {
+    "icon": { "id": "minecraft:nether_star" },
+    "title": { "text": "The Complete Codex" },
+    "description": { "text": "Learn every enchantment." },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "requirement": { "trigger": "minecraft:impossible" }
+  }
+}

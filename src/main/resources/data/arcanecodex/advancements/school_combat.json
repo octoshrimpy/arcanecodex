@@ -1,0 +1,23 @@
+{
+  "parent": "arcanecodex:blood_and_ink",
+  "display": {
+    "icon": { "id": "minecraft:iron_sword" },
+    "title": { "text": "School of Combat" },
+    "description": { "text": "Learn every Combat enchantment." },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "sharpness": { "trigger": "minecraft:impossible" },
+    "smite": { "trigger": "minecraft:impossible" },
+    "bane_of_arthropods": { "trigger": "minecraft:impossible" },
+    "knockback": { "trigger": "minecraft:impossible" },
+    "fire_aspect": { "trigger": "minecraft:impossible" },
+    "looting": { "trigger": "minecraft:impossible" },
+    "sweeping_edge": { "trigger": "minecraft:impossible" },
+    "density": { "trigger": "minecraft:impossible" },
+    "breach": { "trigger": "minecraft:impossible" }
+  }
+}

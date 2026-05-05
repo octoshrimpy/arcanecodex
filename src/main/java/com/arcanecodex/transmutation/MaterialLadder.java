@@ -23,8 +23,6 @@ import java.util.*;
  */
 public class MaterialLadder {
 
-    private final ArcaneCodex plugin;
-
     /** Ordered list of material tiers, lowest to highest */
     public enum Tier {
         WOOD_LEATHER(0),
@@ -63,6 +61,7 @@ public class MaterialLadder {
         // Swords
         MATERIAL_TIERS.put(Material.WOODEN_SWORD, Tier.WOOD_LEATHER);
         MATERIAL_TIERS.put(Material.STONE_SWORD, Tier.STONE_CHAIN);
+        MATERIAL_TIERS.put(Material.COPPER_SWORD, Tier.COPPER);
         MATERIAL_TIERS.put(Material.IRON_SWORD, Tier.IRON);
         MATERIAL_TIERS.put(Material.GOLDEN_SWORD, Tier.GOLD);
         MATERIAL_TIERS.put(Material.DIAMOND_SWORD, Tier.DIAMOND);
@@ -71,6 +70,7 @@ public class MaterialLadder {
         // Pickaxes
         MATERIAL_TIERS.put(Material.WOODEN_PICKAXE, Tier.WOOD_LEATHER);
         MATERIAL_TIERS.put(Material.STONE_PICKAXE, Tier.STONE_CHAIN);
+        MATERIAL_TIERS.put(Material.COPPER_PICKAXE, Tier.COPPER);
         MATERIAL_TIERS.put(Material.IRON_PICKAXE, Tier.IRON);
         MATERIAL_TIERS.put(Material.GOLDEN_PICKAXE, Tier.GOLD);
         MATERIAL_TIERS.put(Material.DIAMOND_PICKAXE, Tier.DIAMOND);
@@ -79,6 +79,7 @@ public class MaterialLadder {
         // Axes
         MATERIAL_TIERS.put(Material.WOODEN_AXE, Tier.WOOD_LEATHER);
         MATERIAL_TIERS.put(Material.STONE_AXE, Tier.STONE_CHAIN);
+        MATERIAL_TIERS.put(Material.COPPER_AXE, Tier.COPPER);
         MATERIAL_TIERS.put(Material.IRON_AXE, Tier.IRON);
         MATERIAL_TIERS.put(Material.GOLDEN_AXE, Tier.GOLD);
         MATERIAL_TIERS.put(Material.DIAMOND_AXE, Tier.DIAMOND);
@@ -87,6 +88,7 @@ public class MaterialLadder {
         // Shovels
         MATERIAL_TIERS.put(Material.WOODEN_SHOVEL, Tier.WOOD_LEATHER);
         MATERIAL_TIERS.put(Material.STONE_SHOVEL, Tier.STONE_CHAIN);
+        MATERIAL_TIERS.put(Material.COPPER_SHOVEL, Tier.COPPER);
         MATERIAL_TIERS.put(Material.IRON_SHOVEL, Tier.IRON);
         MATERIAL_TIERS.put(Material.GOLDEN_SHOVEL, Tier.GOLD);
         MATERIAL_TIERS.put(Material.DIAMOND_SHOVEL, Tier.DIAMOND);
@@ -95,6 +97,7 @@ public class MaterialLadder {
         // Hoes
         MATERIAL_TIERS.put(Material.WOODEN_HOE, Tier.WOOD_LEATHER);
         MATERIAL_TIERS.put(Material.STONE_HOE, Tier.STONE_CHAIN);
+        MATERIAL_TIERS.put(Material.COPPER_HOE, Tier.COPPER);
         MATERIAL_TIERS.put(Material.IRON_HOE, Tier.IRON);
         MATERIAL_TIERS.put(Material.GOLDEN_HOE, Tier.GOLD);
         MATERIAL_TIERS.put(Material.DIAMOND_HOE, Tier.DIAMOND);
@@ -103,6 +106,7 @@ public class MaterialLadder {
         // Helmets
         MATERIAL_TIERS.put(Material.LEATHER_HELMET, Tier.WOOD_LEATHER);
         MATERIAL_TIERS.put(Material.CHAINMAIL_HELMET, Tier.STONE_CHAIN);
+        MATERIAL_TIERS.put(Material.COPPER_HELMET, Tier.COPPER);
         MATERIAL_TIERS.put(Material.IRON_HELMET, Tier.IRON);
         MATERIAL_TIERS.put(Material.GOLDEN_HELMET, Tier.GOLD);
         MATERIAL_TIERS.put(Material.DIAMOND_HELMET, Tier.DIAMOND);
@@ -111,6 +115,7 @@ public class MaterialLadder {
         // Chestplates
         MATERIAL_TIERS.put(Material.LEATHER_CHESTPLATE, Tier.WOOD_LEATHER);
         MATERIAL_TIERS.put(Material.CHAINMAIL_CHESTPLATE, Tier.STONE_CHAIN);
+        MATERIAL_TIERS.put(Material.COPPER_CHESTPLATE, Tier.COPPER);
         MATERIAL_TIERS.put(Material.IRON_CHESTPLATE, Tier.IRON);
         MATERIAL_TIERS.put(Material.GOLDEN_CHESTPLATE, Tier.GOLD);
         MATERIAL_TIERS.put(Material.DIAMOND_CHESTPLATE, Tier.DIAMOND);
@@ -119,6 +124,7 @@ public class MaterialLadder {
         // Leggings
         MATERIAL_TIERS.put(Material.LEATHER_LEGGINGS, Tier.WOOD_LEATHER);
         MATERIAL_TIERS.put(Material.CHAINMAIL_LEGGINGS, Tier.STONE_CHAIN);
+        MATERIAL_TIERS.put(Material.COPPER_LEGGINGS, Tier.COPPER);
         MATERIAL_TIERS.put(Material.IRON_LEGGINGS, Tier.IRON);
         MATERIAL_TIERS.put(Material.GOLDEN_LEGGINGS, Tier.GOLD);
         MATERIAL_TIERS.put(Material.DIAMOND_LEGGINGS, Tier.DIAMOND);
@@ -127,6 +133,7 @@ public class MaterialLadder {
         // Boots
         MATERIAL_TIERS.put(Material.LEATHER_BOOTS, Tier.WOOD_LEATHER);
         MATERIAL_TIERS.put(Material.CHAINMAIL_BOOTS, Tier.STONE_CHAIN);
+        MATERIAL_TIERS.put(Material.COPPER_BOOTS, Tier.COPPER);
         MATERIAL_TIERS.put(Material.IRON_BOOTS, Tier.IRON);
         MATERIAL_TIERS.put(Material.GOLDEN_BOOTS, Tier.GOLD);
         MATERIAL_TIERS.put(Material.DIAMOND_BOOTS, Tier.DIAMOND);
@@ -134,7 +141,7 @@ public class MaterialLadder {
     }
 
     public MaterialLadder(ArcaneCodex plugin) {
-        this.plugin = plugin;
+        // Plugin reference reserved for future use (e.g., config-driven tier materials)
     }
 
     /**
@@ -143,12 +150,6 @@ public class MaterialLadder {
      */
     public Tier getTier(ItemStack item) {
         if (item == null) return null;
-
-        // Check for copper gear (custom items, tagged via PDC)
-        if (plugin.getCopperGear().isCopperGear(item)) {
-            return Tier.COPPER;
-        }
-
         return MATERIAL_TIERS.get(item.getType());
     }
 
@@ -206,11 +207,6 @@ public class MaterialLadder {
         String toolType = getToolType(itemName);
         if (toolType == null) return null;
 
-        // Special case: copper tier uses custom items (not vanilla materials)
-        if (targetTier == Tier.COPPER) {
-            return null; // CopperGear handles this
-        }
-
         String prefix = getMaterialPrefix(targetTier, isArmor(item));
         if (prefix == null) return null;
 
@@ -255,7 +251,7 @@ public class MaterialLadder {
         return switch (tier) {
             case WOOD_LEATHER -> isArmor ? "LEATHER" : "WOODEN";
             case STONE_CHAIN -> isArmor ? "CHAINMAIL" : "STONE";
-            case COPPER -> null; // Handled by CopperGear
+            case COPPER -> "COPPER";
             case IRON -> "IRON";
             case GOLD -> "GOLDEN";
             case DIAMOND -> "DIAMOND";

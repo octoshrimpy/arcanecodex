@@ -1,0 +1,20 @@
+{
+  "parent": "arcanecodex:school_aquatic",
+  "display": {
+    "icon": { "id": "minecraft:bow" },
+    "title": { "text": "School of Ranged" },
+    "description": { "text": "Learn every Ranged enchantment." },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "power": { "trigger": "minecraft:impossible" },
+    "punch": { "trigger": "minecraft:impossible" },
+    "flame": { "trigger": "minecraft:impossible" },
+    "piercing": { "trigger": "minecraft:impossible" },
+    "multishot": { "trigger": "minecraft:impossible" },
+    "quick_charge": { "trigger": "minecraft:impossible" }
+  }
+}

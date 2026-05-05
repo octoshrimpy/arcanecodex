@@ -21,7 +21,7 @@ import java.util.Set;
  * Each represents a specific enchantment at a specific level.
  * Base item: an armor trim smithing template matching the enchantment's school.
  *
- * Templates can be used directly at the Smithing Table (template + item + catalyst),
+ * Templates can be used directly at the Smithing Table (template + item + tier gem),
  * or ritualized at a Codex on a Lectern to permanently learn the enchantment.
  *
  * Templates can be duplicated before using (crafting recipe).
@@ -81,15 +81,15 @@ public class TemplateItem {
                 .append(Component.text(data.displayName() + " " + CodexCommand.toRoman(level), NamedTextColor.YELLOW))
                 .decoration(TextDecoration.ITALIC, false));
 
-        // Lore with school info, catalyst, and usage instructions
-        String catalystName = catalystForLevel(level);
+        // Lore with school info, tier gem, and usage instructions
+        String tierGemName = tierGemForLevel(level);
         meta.lore(List.of(
                 Component.text("School: " + capitalize(data.essenceType()), NamedTextColor.GRAY)
                         .decoration(TextDecoration.ITALIC, false),
-                Component.text("Catalyst: " + catalystName, NamedTextColor.GRAY)
+                Component.text("Tier Gem: " + tierGemName, NamedTextColor.GRAY)
                         .decoration(TextDecoration.ITALIC, false),
                 Component.empty(),
-                Component.text("Smithing Table: template + item + catalyst", NamedTextColor.AQUA)
+                Component.text("Smithing Table: template + item + tier gem", NamedTextColor.AQUA)
                         .decoration(TextDecoration.ITALIC, false),
                 Component.text("Codex on Lectern: ritualize to learn permanently", NamedTextColor.AQUA)
                         .decoration(TextDecoration.ITALIC, false),
@@ -143,16 +143,16 @@ public class TemplateItem {
     }
 
     /**
-     * Get the catalyst name required for a given enchantment level.
+     * Get the tier gem name required for a given enchantment level.
      */
-    private static String catalystForLevel(int level) {
+    private static String tierGemForLevel(int level) {
         return switch (level) {
-            case 1 -> "Lapis Lazuli";
-            case 2 -> "Lapis Block";
-            case 3 -> "Amethyst Block";
-            case 4 -> "Emerald Block";
-            case 5 -> "Diamond Block";
-            default -> level > 5 ? "Nether Star" : "Lapis Lazuli";
+            case 1 -> "Lapis Tier Gem";
+            case 2 -> "Lapis Tier Gem Block";
+            case 3 -> "Amethyst Tier Gem";
+            case 4 -> "Emerald Tier Gem";
+            case 5 -> "Diamond Tier Gem";
+            default -> level > 5 ? "Nether-Star Tier Gem" : "Lapis Tier Gem";
         };
     }
 

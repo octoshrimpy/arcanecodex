@@ -45,15 +45,15 @@ public class EnchantmentRegistry {
 
         register("smite", "Smite", 5, "combat", List.of("nether"),
                 "Swords, Axes", List.of("sharpness", "bane_of_arthropods"),
-                "Found in nether fortresses", 0);
+                "Blend arcane and defense knowledge at the Knowledge Altar", 0);
 
         register("bane_of_arthropods", "Bane", 5, "combat", List.of(),
                 "Swords, Axes", List.of("sharpness", "smite"),
-                "Derived through experimentation", 0);
+                "Blend combat and mining knowledge at the Knowledge Altar", 0);
 
         register("knockback", "Knockback", 2, "combat", List.of(),
                 "Swords", List.of(),
-                "Found in bastion remnants", 0);
+                "Found in villages and dungeons", 0);
 
         register("fire_aspect", "Fire Aspect", 2, "combat", List.of("nether"),
                 "Swords", List.of(),
@@ -90,7 +90,7 @@ public class EnchantmentRegistry {
 
         register("blast_protection", "Blast Protection", 4, "defense", List.of(),
                 "Armor", List.of(),
-                "Found in desert temples", 0.5);
+                "Found in desert and jungle temples", 0.5);
 
         register("projectile_protection", "Projectile Protection", 4, "defense", List.of(),
                 "Armor", List.of(),
@@ -102,7 +102,7 @@ public class EnchantmentRegistry {
 
         register("feather_falling", "Feather Falling", 4, "movement", List.of("defense"),
                 "Boots", List.of(),
-                "Found in trail ruins", 0);
+                "Found in dungeons", 0);
 
         // ─── Mining ───
         register("efficiency", "Efficiency", 5, "mining", List.of(),
@@ -111,11 +111,11 @@ public class EnchantmentRegistry {
 
         register("fortune", "Fortune", 3, "mining", List.of(),
                 "Tools", List.of("silk_touch"),
-                "Found in mineshafts and trail ruins", 0);
+                "Found in mineshafts and dungeons", 0);
 
         register("silk_touch", "Silk Touch", 1, "mining", List.of(),
                 "Tools", List.of("fortune"),
-                "Derived through experimentation", 0);
+                "Blend mining mastery with arcane knowledge at the Knowledge Altar", 0);
 
         // ─── Arcane (Utility) ───
         register("unbreaking", "Unbreaking", 3, "arcane", List.of(),
@@ -132,40 +132,40 @@ public class EnchantmentRegistry {
 
         register("lure", "Lure", 3, "arcane", List.of(),
                 "Fishing Rods", List.of(),
-                "Found in trail ruins", 0);
+                "Found in dungeons", 0);
 
         register("luck_of_the_sea", "Luck of the Sea", 3, "arcane", List.of(),
                 "Fishing Rods", List.of(),
-                "Found in trail ruins", 0);
+                "Found in dungeons", 0);
 
         // ─── Aquatic ───
         register("respiration", "Respiration", 3, "aquatic", List.of(),
                 "Helmets", List.of(),
-                "Found in ocean monuments", 0);
+                "Found in shipwrecks and underwater ruins", 0);
 
         register("aqua_affinity", "Aqua Affinity", 1, "aquatic", List.of(),
                 "Helmets", List.of(),
-                "Found in ocean monuments", 0);
+                "Found in shipwrecks and underwater ruins", 0);
 
         register("depth_strider", "Depth Strider", 3, "aquatic", List.of("movement"),
                 "Boots", List.of("frost_walker"),
-                "Found in ocean monuments", 0);
+                "Found in shipwrecks and underwater ruins", 0);
 
         register("impaling", "Impaling", 5, "aquatic", List.of(),
                 "Tridents", List.of(),
-                "Found in ocean monuments", 0);
+                "Found in shipwrecks and underwater ruins", 0);
 
         register("riptide", "Riptide", 3, "aquatic", List.of(),
                 "Tridents", List.of("loyalty", "channeling"),
-                "Found in witch huts", 0);
+                "Found in shipwrecks", 0);
 
         register("loyalty", "Loyalty", 3, "aquatic", List.of(),
                 "Tridents", List.of("riptide"),
-                "Found in witch huts", 0);
+                "Found in shipwrecks", 0);
 
         register("channeling", "Channeling", 1, "aquatic", List.of(),
                 "Tridents", List.of("riptide"),
-                "Found in witch huts", 0);
+                "Found in shipwrecks", 0);
 
         // ─── Ranged ───
         register("power", "Power", 5, "ranged", List.of(),
@@ -204,6 +204,15 @@ public class EnchantmentRegistry {
         register("frost_walker", "Frost Walker", 2, "movement", List.of(),
                 "Boots", List.of("depth_strider"),
                 "Found in igloos", 0);
+
+        // ─── Curses ───
+        register("vanishing_curse", "Curse of Vanishing", 1, "ender", List.of(),
+                "Any item", List.of(),
+                "Blend ender and redstone essence at the Knowledge Altar", 0);
+
+        register("binding_curse", "Curse of Binding", 1, "arcane", List.of(),
+                "Armor", List.of(),
+                "Blend arcane and redstone essence at the Knowledge Altar", 0);
 
         plugin.getLogger().info("Registered " + enchantments.size() + " enchantments in the registry.");
     }

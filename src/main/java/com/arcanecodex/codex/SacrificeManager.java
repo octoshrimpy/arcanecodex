@@ -59,7 +59,13 @@ public class SacrificeManager {
         }
 
         AttributeInstance maxHealth = player.getAttribute(Attribute.MAX_HEALTH);
-        if (maxHealth == null || maxHealth.getBaseValue() - hpCost < 2.0) {
+        if (maxHealth == null) return false;
+
+        double newMax = maxHealth.getBaseValue() - hpCost;
+        boolean lethal = newMax < 2.0;
+
+        if (lethal && newMax > 0) {
+            // Would leave player with less than 1 heart but not dead — too risky, refuse
             player.sendMessage(Component.text(
                     "Not enough max hearts. Wait for recovery before performing another ritual.",
                     NamedTextColor.RED));
@@ -69,21 +75,33 @@ public class SacrificeManager {
         // Deduct XP
         player.setLevel(player.getLevel() - xpCost);
 
-        // Reduce max health
-        double newMax = maxHealth.getBaseValue() - hpCost;
-        maxHealth.setBaseValue(newMax);
-        if (player.getHealth() > newMax) {
-            player.setHealth(newMax);
+        plugin.getAdvancementManager().grant(player, "forbidden_science");
+
+        if (lethal) {
+            // The ritual consumes the player's life force entirely
+            plugin.getAdvancementManager().grant(player, "ultimate_sacrifice");
+            player.sendMessage(Component.text(
+                    "The ritual demands everything. You gave your life to the arcane arts.",
+                    NamedTextColor.DARK_RED));
+            // Kill the player — set health to 0
+            maxHealth.setBaseValue(2.0);
+            player.setHealth(0);
+            // Queue recovery so they respawn with normal health
+            pendingRecovery.merge(player.getUniqueId(), maxHealth.getDefaultValue() - 2.0, Double::sum);
+        } else {
+            // Normal sacrifice: reduce max health, queue recovery
+            maxHealth.setBaseValue(newMax);
+            if (player.getHealth() > newMax) {
+                player.setHealth(newMax);
+            }
+            pendingRecovery.merge(player.getUniqueId(), hpCost, Double::sum);
+
+            player.playSound(player.getLocation(),
+                    org.bukkit.Sound.ENTITY_PLAYER_HURT_SWEET_BERRY_BUSH, 1.0f, 0.5f);
+            player.sendMessage(Component.text(
+                    "Sacrifice: -" + xpCost + " XP levels, -" + hearts + " max hearts. Hearts recover over time.",
+                    NamedTextColor.DARK_RED));
         }
-
-        // Queue recovery
-        pendingRecovery.merge(player.getUniqueId(), hpCost, Double::sum);
-
-        player.playSound(player.getLocation(),
-                org.bukkit.Sound.ENTITY_PLAYER_HURT_SWEET_BERRY_BUSH, 1.0f, 0.5f);
-        player.sendMessage(Component.text(
-                "Sacrifice: -" + xpCost + " XP levels, -" + hearts + " max hearts. Hearts recover over time.",
-                NamedTextColor.DARK_RED));
 
         return true;
     }

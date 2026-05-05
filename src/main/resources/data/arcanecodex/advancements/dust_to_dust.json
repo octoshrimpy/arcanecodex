@@ -1,0 +1,15 @@
+{
+  "parent": "arcanecodex:surgical_extraction",
+  "display": {
+    "icon": { "id": "minecraft:glowstone_dust" },
+    "title": { "text": "Dust to Dust" },
+    "description": { "text": "Grind an enchanted item into Essence Dust." },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "requirement": { "trigger": "minecraft:impossible" }
+  }
+}

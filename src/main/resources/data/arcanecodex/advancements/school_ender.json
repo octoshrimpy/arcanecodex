@@ -1,0 +1,17 @@
+{
+  "parent": "arcanecodex:school_movement",
+  "display": {
+    "icon": { "id": "minecraft:ender_pearl" },
+    "title": { "text": "School of Ender" },
+    "description": { "text": "Learn every Ender enchantment." },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "wind_burst": { "trigger": "minecraft:impossible" },
+    "swift_sneak": { "trigger": "minecraft:impossible" },
+    "vanishing_curse": { "trigger": "minecraft:impossible" }
+  }
+}

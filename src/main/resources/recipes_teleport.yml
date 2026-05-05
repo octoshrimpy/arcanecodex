@@ -1,0 +1,24 @@
+# Documentation copy of teleport recipes registered in ArcaneCodex.java.
+recipes:
+  recall_crystal:
+    output: arcanecodex:recall_crystal
+  wayfinder_tome:
+    output: arcanecodex:wayfinder_tome
+  wayfinder_page:
+    output: arcanecodex:wayfinder_page
+  waxed_wayfinder_page:
+    output: arcanecodex:waxed_wayfinder_page
+  warpstone:
+    output: arcanecodex:warpstone
+  waystone:
+    output: arcanecodex:waystone
+  ender_link:
+    output: arcanecodex:ender_link
+  soul_link:
+    output: arcanecodex:soul_link
+  deaths_reach:
+    output: arcanecodex:deaths_reach
+  coordinate_rift:
+    output: arcanecodex:coordinate_rift
+  unstable_rift_pearl:
+    output: arcanecodex:unstable_rift_pearl

@@ -4,9 +4,12 @@ import com.arcanecodex.ArcaneCodex;
 import com.arcanecodex.codex.PlayerCodex;
 import com.arcanecodex.enchanting.EnchantmentData;
 import com.arcanecodex.enchanting.EssenceDust;
+import com.arcanecodex.items.ArcaneItems;
 import com.arcanecodex.transmutation.TransmuteHandler;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.command.Command;
@@ -15,12 +18,14 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.BundleMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
@@ -32,8 +37,9 @@ import java.util.stream.Collectors;
  *
  * Admin commands (arcanecodex.admin):
  *   /codex reload                         — Reload config files
- *   /codex give <player> template <enchant> <level> [amount]  — Give template items
- *   /codex give <player> essence <type> [amount]              — Give essence dust
+ *   /codex give <player> * [amount]                           — Give every give-command item
+ *   /codex give <player> template <enchant|*> <level|*> [amount] — Give template items
+ *   /codex give <player> essence <type|*> [amount]             — Give essence dust
  *   /codex learn <player> <enchantment> <level>               — Force-learn enchantment
  *   /codex reset <player>                                     — Reset player's codex
  *   /codex inspect <player>                                   — View player's known enchantments
@@ -41,6 +47,13 @@ import java.util.stream.Collectors;
 public class CodexCommand implements CommandExecutor, TabCompleter {
 
     private final ArcaneCodex plugin;
+    private static final List<String> ARCANE_ITEM_IDS = List.of(
+            ArcaneItems.AMETHYST_DUST, ArcaneItems.FERMENTED_PEARL, ArcaneItems.CATALYST,
+            ArcaneItems.SOUL_CATALYST, ArcaneItems.SPELL_PAGE, ArcaneItems.RECALL_CRYSTAL,
+            ArcaneItems.WAYFINDER_TOME, ArcaneItems.WAYFINDER_PAGE, ArcaneItems.WAXED_WAYFINDER_PAGE, ArcaneItems.WARPSTONE,
+            ArcaneItems.WAYSTONE, ArcaneItems.ENDER_LINK, ArcaneItems.SOUL_LINK,
+            ArcaneItems.DEATHS_REACH, ArcaneItems.COORDINATE_RIFT, ArcaneItems.UNSTABLE_RIFT_PEARL
+    );
 
     public CodexCommand(ArcaneCodex plugin) {
         this.plugin = plugin;
@@ -67,10 +80,7 @@ public class CodexCommand implements CommandExecutor, TabCompleter {
         String sub = args[0].toLowerCase();
 
         return switch (sub) {
-            case "help" -> {
-                sendHelp(sender);
-                yield true;
-            }
+            case "help" -> handleHelp(sender, args);
             case "reload" -> {
                 if (!sender.hasPermission("arcanecodex.admin.reload")) {
                     sender.sendMessage(Component.text("No permission.", NamedTextColor.RED));
@@ -81,6 +91,9 @@ public class CodexCommand implements CommandExecutor, TabCompleter {
                 yield true;
             }
             case "give" -> handleGive(sender, args);
+            case "anchors" -> handleAnchors(sender);
+            case "rift" -> handleRift(sender, args);
+            case "tome" -> handleTome(sender, args);
             case "learn" -> handleLearn(sender, args);
             case "reset" -> handleReset(sender, args);
             case "inspect" -> handleInspect(sender, args);
@@ -98,11 +111,13 @@ public class CodexCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
-        // /codex give <player> template <enchant> <level> [amount]
+        // /codex give <player> * [amount]
+        // /codex give <player> template <enchant|*> <level|*> [amount]
         // /codex give <player> essence <type> [amount]
-        if (args.length < 4) {
+        // /codex give <player> item <id> [amount]
+        if (args.length < 3) {
             sender.sendMessage(Component.text(
-                    "Usage: /codex give <player> <template|essence> <type> [level] [amount]",
+                    "Usage: /codex give <player> <*|template|essence|item> <type|*> [level|*] [amount]",
                     NamedTextColor.RED));
             return true;
         }
@@ -116,18 +131,32 @@ public class CodexCommand implements CommandExecutor, TabCompleter {
         String itemType = args[2].toLowerCase();
 
         switch (itemType) {
+            case "*" -> {
+                int amount = args.length >= 4 ? parseInt(args[3], sender) : 1;
+                if (amount <= 0) return true;
+                int count = giveAllItems(target, amount) + giveAllEssences(target, amount)
+                        + giveAllTemplates(target, "*", amount);
+                sender.sendMessage(Component.text("Gave all give-command items (" + count + " stacks) to "
+                        + target.getName() + "; overflow drops at their feet.", NamedTextColor.GREEN));
+            }
             case "template" -> {
                 if (args.length < 5) {
                     sender.sendMessage(Component.text(
-                            "Usage: /codex give <player> template <enchantment> <level> [amount]",
+                            "Usage: /codex give <player> template <enchantment|*> <level|*> [amount]",
                             NamedTextColor.RED));
                     return true;
                 }
                 String enchantment = args[3].toLowerCase();
-                int level = parseInt(args[4], sender);
-                if (level <= 0) return true;
                 int amount = args.length >= 6 ? parseInt(args[5], sender) : 1;
                 if (amount <= 0) return true;
+                if ("*".equals(enchantment)) {
+                    int count = giveAllTemplates(target, args[4], amount);
+                    sender.sendMessage(Component.text("Gave " + count + " template stacks to " + target.getName()
+                            + "; overflow drops at their feet.", NamedTextColor.GREEN));
+                    return true;
+                }
+                int level = parseInt(args[4], sender);
+                if (level <= 0) return true;
 
                 var item = plugin.getTemplateItem().createTemplate(enchantment, level);
                 if (item == null) {
@@ -135,15 +164,26 @@ public class CodexCommand implements CommandExecutor, TabCompleter {
                     return true;
                 }
                 item.setAmount(amount);
-                target.getInventory().addItem(item);
+                giveOrDrop(target, item);
                 sender.sendMessage(Component.text(
                         "Gave " + amount + "x " + enchantment + " " + level + " template to " + target.getName(),
                         NamedTextColor.GREEN));
             }
             case "essence" -> {
+                if (args.length < 4) {
+                    sender.sendMessage(Component.text("Usage: /codex give <player> essence <type|*> [amount]",
+                            NamedTextColor.RED));
+                    return true;
+                }
                 String essenceType = args[3].toLowerCase();
                 int amount = args.length >= 5 ? parseInt(args[4], sender) : 1;
                 if (amount <= 0) return true;
+                if ("*".equals(essenceType)) {
+                    int count = giveAllEssences(target, amount);
+                    sender.sendMessage(Component.text("Gave all essence types (" + count + " stacks) to "
+                            + target.getName() + "; overflow drops at their feet.", NamedTextColor.GREEN));
+                    return true;
+                }
 
                 var item = plugin.getEssenceDust().createEssence(essenceType);
                 if (item == null) {
@@ -151,15 +191,230 @@ public class CodexCommand implements CommandExecutor, TabCompleter {
                     return true;
                 }
                 item.setAmount(amount);
-                target.getInventory().addItem(item);
+                giveOrDrop(target, item);
                 sender.sendMessage(Component.text(
                         "Gave " + amount + "x " + essenceType + " essence to " + target.getName(),
                         NamedTextColor.GREEN));
             }
+            case "item" -> {
+                if (args.length < 4) {
+                    sender.sendMessage(Component.text("Usage: /codex give <player> item <id|*> [amount]",
+                            NamedTextColor.RED));
+                    return true;
+                }
+                String id = args[3].toLowerCase();
+                int amount = args.length >= 5 ? parseInt(args[4], sender) : 1;
+                if (amount <= 0) return true;
+                if ("*".equals(id)) {
+                    int count = giveAllItems(target, amount);
+                    sender.sendMessage(Component.text("Gave all ArcaneCodex items (" + count + " stacks) to "
+                            + target.getName() + "; overflow drops at their feet.", NamedTextColor.GREEN));
+                    return true;
+                }
+                ItemStack item = plugin.getArcaneItems().create(id, amount);
+                if (item == null) {
+                    sender.sendMessage(Component.text("Unknown item id: " + id, NamedTextColor.RED));
+                    return true;
+                }
+                giveOrDrop(target, item);
+                sender.sendMessage(Component.text("Gave " + amount + "x " + id + " to " + target.getName(),
+                        NamedTextColor.GREEN));
+            }
             default -> sender.sendMessage(Component.text(
-                    "Unknown item type. Use 'template' or 'essence'.", NamedTextColor.RED));
+                    "Unknown item type. Use '*', 'template', 'essence', or 'item'.", NamedTextColor.RED));
         }
 
+        return true;
+    }
+
+    private int giveAllItems(Player target, int amount) {
+        int count = 0;
+        for (String id : ARCANE_ITEM_IDS) {
+            ItemStack item = plugin.getArcaneItems().create(id, amount);
+            if (item == null) continue;
+            giveOrDrop(target, item);
+            count++;
+        }
+        return count;
+    }
+
+    private int giveAllEssences(Player target, int amount) {
+        int count = 0;
+        for (String type : EssenceDust.getValidTypes()) {
+            ItemStack item = plugin.getEssenceDust().createEssence(type);
+            if (item == null) continue;
+            item.setAmount(amount);
+            giveOrDrop(target, item);
+            count++;
+        }
+        return count;
+    }
+
+    private int giveAllTemplates(Player target, String levelArg, int amount) {
+        int count = 0;
+        for (EnchantmentData data : plugin.getEnchantmentRegistry().getAllEnchantments()) {
+            if ("*".equals(levelArg)) {
+                for (int level = 1; level <= data.maxLevel(); level++) {
+                    ItemStack item = plugin.getTemplateItem().createTemplate(data.key(), level);
+                    if (item == null) continue;
+                    item.setAmount(amount);
+                    giveOrDrop(target, item);
+                    count++;
+                }
+                continue;
+            }
+
+            int level;
+            try {
+                level = Integer.parseInt(levelArg);
+            } catch (NumberFormatException e) {
+                return count;
+            }
+            if (level < 1 || level > data.maxLevel()) continue;
+            ItemStack item = plugin.getTemplateItem().createTemplate(data.key(), level);
+            if (item == null) continue;
+            item.setAmount(amount);
+            giveOrDrop(target, item);
+            count++;
+        }
+        return count;
+    }
+
+    private void giveOrDrop(Player target, ItemStack item) {
+        if (item == null || item.getType().isAir()) return;
+        target.getInventory().addItem(item).values().forEach(leftover ->
+                target.getWorld().dropItemNaturally(target.getLocation(), leftover));
+    }
+
+    private boolean handleAnchors(CommandSender sender) {
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage(Component.text("Only players can open the anchor reference.", NamedTextColor.RED));
+            return true;
+        }
+        plugin.getGuiManager().openAnchorReference(player);
+        plugin.getAdvancementManager().grant(player, "anchor_scholar");
+        return true;
+    }
+
+    private boolean handleRift(CommandSender sender, String[] args) {
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage(Component.text("Only players can use Coordinate Rifts.", NamedTextColor.RED));
+            return true;
+        }
+        if (args.length < 3) {
+            player.sendActionBar(Component.text("/codex rift <x> <z>", NamedTextColor.RED));
+            return true;
+        }
+        if (!plugin.getArcaneItems().is(player.getInventory().getItemInMainHand(), ArcaneItems.COORDINATE_RIFT)) {
+            player.sendActionBar(Component.text("Hold a Coordinate Rift", NamedTextColor.RED));
+            return true;
+        }
+        Integer x = parseCoordinate(args[1], sender);
+        Integer z = parseCoordinate(args[2], sender);
+        if (x == null || z == null) return true;
+        if (!plugin.getTeleportManager().cooldowns().isReady(player, "coord_rift")) {
+            player.sendActionBar(Component.text("Coordinate Rift is cooling down", NamedTextColor.YELLOW));
+            return true;
+        }
+        int y = player.getWorld().getHighestBlockYAt(x, z) + 1;
+        org.bukkit.Location destination = new org.bukkit.Location(player.getWorld(), x + 0.5, y, z + 0.5);
+        int blocks = (int) Math.ceil(player.getLocation().distance(destination) / 1000.0);
+        int cost = plugin.getConfigManager().getCoordinateRiftBaseCost()
+                + blocks * plugin.getConfigManager().getCoordinateRiftPer1000BlocksCost();
+        if (countArcaneItem(player, ArcaneItems.CATALYST) < cost) {
+            player.sendActionBar(Component.text("Requires " + cost + " Catalyst", NamedTextColor.RED));
+            return true;
+        }
+        int seconds = plugin.getConfigManager().getTeleportChannelSeconds("coord_rift", 15);
+        plugin.getTeleportManager().channel(player, destination, seconds, () -> {
+            if (!plugin.getArcaneItems().is(player.getInventory().getItemInMainHand(), ArcaneItems.COORDINATE_RIFT)) {
+                player.sendActionBar(Component.text("Hold the Rift until channel completes", NamedTextColor.RED));
+                return false;
+            }
+            if (!consumeArcaneItem(player, ArcaneItems.CATALYST, cost)) {
+                player.sendActionBar(Component.text("Catalyst missing", NamedTextColor.RED));
+                return false;
+            }
+            consumeHeldArcaneItem(player, ArcaneItems.COORDINATE_RIFT, 1);
+            plugin.getTeleportManager().cooldowns().set(player, "coord_rift",
+                    plugin.getConfigManager().getCoordinateRiftCooldownMinutes() * 60_000L);
+            plugin.getAdvancementManager().grant(player, "rift_traveler");
+            return true;
+        });
+        return true;
+    }
+
+    private boolean handleTome(CommandSender sender, String[] args) {
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage(Component.text("Only players can use Wayfinder Tomes.", NamedTextColor.RED));
+            return true;
+        }
+        if (args.length < 2) {
+            player.sendActionBar(Component.text("Choose a Tome page first", NamedTextColor.YELLOW));
+            return true;
+        }
+        if ("unstitch".equalsIgnoreCase(args[1])) {
+            if (args.length < 3) {
+                player.sendActionBar(Component.text("Choose a depleted waxed page", NamedTextColor.YELLOW));
+                return true;
+            }
+            int pageNumber = parseInt(args[2], sender);
+            if (pageNumber <= 0) return true;
+            ItemStack tome = player.getInventory().getItemInMainHand();
+            if (!plugin.getArcaneItems().is(tome, ArcaneItems.WAYFINDER_TOME)) {
+                player.sendActionBar(Component.text("Hold the Wayfinder Tome", NamedTextColor.RED));
+                return true;
+            }
+            if (plugin.getArcaneItems().unstitchWayfinderPage(tome, pageNumber, player)) {
+                player.sendActionBar(Component.text("Page unstitched", NamedTextColor.GREEN));
+            } else {
+                player.sendActionBar(Component.text("Only depleted waxed pages can be unstitched", NamedTextColor.YELLOW));
+            }
+            return true;
+        }
+        int pageNumber = parseInt(args[1], sender);
+        if (pageNumber <= 0) return true;
+
+        ItemStack tome = player.getInventory().getItemInMainHand();
+        if (!plugin.getArcaneItems().is(tome, ArcaneItems.WAYFINDER_TOME)) {
+            player.sendActionBar(Component.text("Hold the Wayfinder Tome", NamedTextColor.RED));
+            return true;
+        }
+
+        org.bukkit.Location destination = plugin.getArcaneItems().wayfinderPageDestination(tome, pageNumber);
+        if (destination == null) {
+            player.sendActionBar(Component.text("That Tome page is no longer valid", NamedTextColor.RED));
+            return true;
+        }
+        if (!plugin.getArcaneItems().isWayfinderTomePageUsable(tome, pageNumber)) {
+            player.sendActionBar(Component.text("That waxed page has no charges", NamedTextColor.YELLOW));
+            plugin.getArcaneItems().refreshWayfinderTome(tome);
+            return true;
+        }
+        if (plugin.getArcaneItems().wayfinderCatalystCount(tome) < 1) {
+            player.sendActionBar(Component.text("The Tome needs Catalyst", NamedTextColor.RED));
+            plugin.getArcaneItems().refreshWayfinderTome(tome);
+            return true;
+        }
+
+        int seconds = plugin.getConfigManager().getTeleportChannelSeconds("wayfinder_page", 4);
+        plugin.getTeleportManager().channel(player, destination, seconds, () -> {
+            ItemStack held = player.getInventory().getItemInMainHand();
+            if (!plugin.getArcaneItems().is(held, ArcaneItems.WAYFINDER_TOME)) {
+                player.sendActionBar(Component.text("Hold the Tome until channel completes", NamedTextColor.RED));
+                return false;
+            }
+            if (!plugin.getArcaneItems().isWayfinderTomePageUsable(held, pageNumber)) {
+                player.sendActionBar(Component.text("That waxed page has no charges", NamedTextColor.YELLOW));
+                return false;
+            }
+            if (!plugin.getArcaneItems().consumeWayfinderCatalyst(held, 1)) {
+                player.sendActionBar(Component.text("The Tome needs Catalyst", NamedTextColor.RED));
+                return false;
+            }
+            plugin.getArcaneItems().consumeWayfinderPage(held, pageNumber);
+            return true;
+        });
         return true;
     }
 
@@ -264,6 +519,7 @@ public class CodexCommand implements CommandExecutor, TabCompleter {
 
         int count = 0;
         var inv = player.getInventory();
+        List<ItemStack> bundledItems = new ArrayList<>();
 
         // One template at levels I, II, and III (3 total, not 43)
         for (int level = 1; level <= 3; level++) {
@@ -284,7 +540,7 @@ public class CodexCommand implements CommandExecutor, TabCompleter {
         for (String type : EssenceDust.getValidTypes()) {
             ItemStack essence = plugin.getEssenceDust().createEssence(type);
             if (essence != null) {
-                inv.addItem(essence);
+                bundledItems.add(essence);
                 count++;
             }
         }
@@ -322,49 +578,216 @@ public class CodexCommand implements CommandExecutor, TabCompleter {
             if (downgrade != null) { inv.addItem(downgrade); count++; }
         }
 
-        // Nether Star Fragment
+        // Nether-Star Tier Gem
         {
             ItemStack fragment = new ItemStack(Material.QUARTZ);
             var meta = fragment.getItemMeta();
-            meta.displayName(Component.text("Nether Star Fragment", NamedTextColor.YELLOW)
+            meta.displayName(Component.text("Nether-Star Tier Gem", NamedTextColor.YELLOW)
                     .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false));
             meta.setEnchantmentGlintOverride(true);
             meta.getPersistentDataContainer().set(plugin.key("nether_star_fragment"), PersistentDataType.BOOLEAN, true);
             fragment.setItemMeta(meta);
-            inv.addItem(fragment);
+            bundledItems.add(fragment);
             count++;
         }
 
-        // All catalyst tiers
-        inv.addItem(new ItemStack(Material.LAPIS_LAZULI, 4));
-        inv.addItem(new ItemStack(Material.LAPIS_BLOCK, 4));
-        inv.addItem(new ItemStack(Material.AMETHYST_BLOCK, 4));
-        inv.addItem(new ItemStack(Material.EMERALD_BLOCK, 4));
-        inv.addItem(new ItemStack(Material.DIAMOND_BLOCK, 4));
+        // All Tier Gem tiers
+        bundledItems.add(new ItemStack(Material.LAPIS_LAZULI, 4));
+        bundledItems.add(new ItemStack(Material.LAPIS_BLOCK, 4));
+        bundledItems.add(new ItemStack(Material.AMETHYST_BLOCK, 4));
+        bundledItems.add(new ItemStack(Material.EMERALD_BLOCK, 4));
+        bundledItems.add(new ItemStack(Material.DIAMOND_BLOCK, 4));
 
-        sender.sendMessage(Component.text("Gave ArcaneCodex test kit (" + count + " custom items + catalysts).",
+        for (String id : List.of(
+                ArcaneItems.AMETHYST_DUST, ArcaneItems.FERMENTED_PEARL, ArcaneItems.CATALYST,
+                ArcaneItems.SOUL_CATALYST, ArcaneItems.SPELL_PAGE, ArcaneItems.RECALL_CRYSTAL,
+                ArcaneItems.WAYFINDER_TOME, ArcaneItems.WAYFINDER_PAGE, ArcaneItems.WAXED_WAYFINDER_PAGE, ArcaneItems.WARPSTONE,
+                ArcaneItems.WAYSTONE, ArcaneItems.ENDER_LINK, ArcaneItems.SOUL_LINK,
+                ArcaneItems.DEATHS_REACH, ArcaneItems.COORDINATE_RIFT, ArcaneItems.UNSTABLE_RIFT_PEARL)) {
+            ItemStack item = plugin.getArcaneItems().create(id);
+            if (item != null) {
+                if (item.getMaxStackSize() > 1) {
+                    bundledItems.add(item);
+                } else {
+                    inv.addItem(item);
+                }
+                count++;
+            }
+        }
+
+        addBundledItems(inv, bundledItems);
+
+        sender.sendMessage(Component.text("Gave ArcaneCodex test kit (" + count + " custom items + Tier Gems).",
                 NamedTextColor.GREEN));
         return true;
     }
 
-    private void sendHelp(CommandSender sender) {
-        sender.sendMessage(Component.text("─── ArcaneCodex Commands ───", NamedTextColor.GOLD));
-        sender.sendMessage(Component.text("/codex", NamedTextColor.AQUA)
-                .append(Component.text(" — Open your Codex", NamedTextColor.GRAY)));
-        if (sender.hasPermission("arcanecodex.admin")) {
-            sender.sendMessage(Component.text("/codex reload", NamedTextColor.AQUA)
-                    .append(Component.text(" — Reload config", NamedTextColor.GRAY)));
-            sender.sendMessage(Component.text("/codex give <player> <template|essence> ...", NamedTextColor.AQUA)
-                    .append(Component.text(" — Give items", NamedTextColor.GRAY)));
-            sender.sendMessage(Component.text("/codex learn <player> <enchant> <level>", NamedTextColor.AQUA)
-                    .append(Component.text(" — Force-learn", NamedTextColor.GRAY)));
-            sender.sendMessage(Component.text("/codex reset <player>", NamedTextColor.AQUA)
-                    .append(Component.text(" — Reset codex", NamedTextColor.GRAY)));
-            sender.sendMessage(Component.text("/codex inspect <player>", NamedTextColor.AQUA)
-                    .append(Component.text(" — View codex", NamedTextColor.GRAY)));
-            sender.sendMessage(Component.text("/codex kit", NamedTextColor.AQUA)
-                    .append(Component.text(" — Give all plugin items (testing)", NamedTextColor.GRAY)));
+    private void addBundledItems(org.bukkit.inventory.PlayerInventory inventory, List<ItemStack> items) {
+        List<ItemStack> currentBundle = new ArrayList<>();
+        int currentCount = 0;
+
+        for (ItemStack item : items) {
+            if (item == null || item.getType().isAir()) continue;
+            if (item.getMaxStackSize() <= 1 || item.getAmount() > 64) {
+                inventory.addItem(item);
+                continue;
+            }
+            if (currentCount + item.getAmount() > 64 && !currentBundle.isEmpty()) {
+                giveBundle(inventory, currentBundle);
+                currentBundle = new ArrayList<>();
+                currentCount = 0;
+            }
+            currentBundle.add(item);
+            currentCount += item.getAmount();
         }
+
+        if (!currentBundle.isEmpty()) {
+            giveBundle(inventory, currentBundle);
+        }
+    }
+
+    private void giveBundle(org.bukkit.inventory.PlayerInventory inventory, List<ItemStack> contents) {
+        ItemStack bundle = new ItemStack(Material.BUNDLE);
+        BundleMeta meta = (BundleMeta) bundle.getItemMeta();
+        meta.displayName(Component.text("ArcaneCodex Kit Bundle", NamedTextColor.GOLD)
+                .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false));
+        for (ItemStack item : contents) {
+            meta.addItem(item.clone());
+        }
+        bundle.setItemMeta(meta);
+
+        Map<Integer, ItemStack> overflow = inventory.addItem(bundle);
+        overflow.values().forEach(item -> {
+            var holder = inventory.getHolder();
+            if (holder instanceof Player player) {
+                player.getWorld().dropItemNaturally(player.getLocation(), item);
+            }
+        });
+    }
+
+    private boolean handleHelp(CommandSender sender, String[] args) {
+        List<List<Component>> pages = helpPages(sender.hasPermission("arcanecodex.admin"));
+        int page = 1;
+        if (args.length >= 2) {
+            page = parseInt(args[1], sender);
+            if (page <= 0) return true;
+        }
+        page = Math.max(1, Math.min(page, pages.size()));
+
+        sender.sendMessage(Component.text("─── ArcaneCodex Tutorial " + page + "/" + pages.size() + " ───",
+                NamedTextColor.GOLD).decoration(TextDecoration.BOLD, true));
+        for (Component line : pages.get(page - 1)) {
+            sender.sendMessage(line);
+        }
+        sender.sendMessage(helpNav(page, pages.size()));
+        return true;
+    }
+
+    private List<List<Component>> helpPages(boolean includeAdmin) {
+        List<List<Component>> pages = new ArrayList<>();
+        pages.add(List.of(
+                helpTitle("Start Here"),
+                helpLine("/codex", "Open your Enchanter's Codex."),
+                helpText("The Codex tracks enchantment knowledge. Unknown entries appear as runes until discovered."),
+                helpLine("/codex anchors", "Open the anchor reference for ritual grammar."),
+                helpText("Core loop: find templates, study them, gather essence, then apply known magic at a Smithing Table.")
+        ));
+        pages.add(List.of(
+                helpTitle("Knowledge"),
+                helpText("Templates come from structure loot, admin give commands, and plugin systems."),
+                helpText("Study templates at a Knowledge Altar to add enchantments to your Codex."),
+                helpText("Known entries show levels, item types, hints, and conflicts. Unknown conflicts stay hidden as runes."),
+                helpText("Duplicate templates and enchanted gear can be converted into essence through plugin workflows.")
+        ));
+        pages.add(List.of(
+                helpTitle("Enchanting"),
+                helpText("Use the Smithing Table flow to apply known enchantments with essence and tier materials."),
+                helpText("Protection-style enchantments use a shared protection budget instead of stacking freely."),
+                helpText("Some enchantments can be derived by blending schools at the Knowledge Altar."),
+                helpText("The Enchantment Chisel helps move, split, or work with enchantment templates depending on the UI.")
+        ));
+        pages.add(List.of(
+                helpTitle("Transmutation"),
+                helpText("Upgrade and Downgrade Templates change gear materials through the Smithing Table."),
+                helpText("Material traits can affect behavior, repair cost, and enchanting workflows."),
+                helpText("Tier gems gate stronger enchantment levels. Nether-Star Tier Gems come from Nether Stars."),
+                helpText("Use /codex kit as an admin to spawn a test bundle of the major materials.")
+        ));
+        pages.add(List.of(
+                helpTitle("Waystones"),
+                helpText("Place a Waystone, then right-click it to discover it."),
+                helpText("Right-click a discovered Waystone to open the travel menu. Your current Waystone is marked and cannot be selected."),
+                helpText("Recall Crystal returns to your last discovered Waystone after channeling."),
+                helpText("Warpstone lets you choose any discovered Waystone. Coordinate Rift uses /codex rift <x> <z>.")
+        ));
+        pages.add(List.of(
+                helpTitle("Pages And Tomes"),
+                helpText("Shift-right-click a Waystone with a Wayfinder Page to bind it. Bound pages glint."),
+                helpText("Right-click a bound page to channel to its destination. Plain pages burn after use."),
+                helpText("Craft a bound page with Honeycomb to make a Waxed Wayfinder Page with 3 charges."),
+                helpText("Put a Wayfinder Tome on a Lectern. Right-click the Lectern with a bound page and String to stitch it in.")
+        ));
+        pages.add(List.of(
+                helpTitle("Tome Travel"),
+                helpText("Store Catalyst in a Tome by right-clicking its Lectern with Catalyst."),
+                helpText("Right-click a held Tome to browse its index and route pages."),
+                helpText("Click Burn Page Teleport or Waxed Page Teleport inside the book to channel travel."),
+                helpText("Waxed Tome pages stay at 0 charges and show Unstitch Page so you can remove them.")
+        ));
+        pages.add(List.of(
+                helpTitle("Signals"),
+                helpText("Teleport channeling uses the action bar as a loading bar and spawns particles around you."),
+                helpText("Moving during channeling cancels the teleport."),
+                helpText("Successful teleports play a sound and create particles at the arrival point."),
+                helpText("Most temporary feedback is sent through action bar text instead of chat.")
+        ));
+        if (includeAdmin) {
+            pages.add(List.of(
+                    helpTitle("Admin"),
+                    helpLine("/codex give <player> * [amount]", "Give all give-command items; overflow drops at player feet."),
+                    helpLine("/codex give <player> item|essence * [amount]", "Give all items or all essence types."),
+                    helpLine("/codex give <player> template * <level|*> [amount]", "Give templates in bulk."),
+                    helpLine("/codex learn|reset|inspect", "Manage player Codex knowledge."),
+                    helpLine("/codex reload", "Reload plugin configuration.")
+            ));
+        }
+        return pages;
+    }
+
+    private Component helpNav(int page, int totalPages) {
+        Component nav = Component.empty();
+        if (page > 1) {
+            nav = nav.append(Component.text("[Prev]", NamedTextColor.AQUA)
+                    .clickEvent(ClickEvent.runCommand("/codex help " + (page - 1))));
+        } else {
+            nav = nav.append(Component.text("[Prev]", NamedTextColor.DARK_GRAY));
+        }
+        nav = nav.append(Component.text("  /codex help <page>  ", NamedTextColor.GRAY));
+        if (page < totalPages) {
+            nav = nav.append(Component.text("[Next]", NamedTextColor.AQUA)
+                    .clickEvent(ClickEvent.runCommand("/codex help " + (page + 1))));
+        } else {
+            nav = nav.append(Component.text("[Next]", NamedTextColor.DARK_GRAY));
+        }
+        return nav;
+    }
+
+    private Component helpTitle(String text) {
+        return Component.text(text, NamedTextColor.YELLOW)
+                .decoration(TextDecoration.BOLD, true)
+                .decoration(TextDecoration.ITALIC, false);
+    }
+
+    private Component helpLine(String command, String description) {
+        return Component.text(command, NamedTextColor.AQUA)
+                .decoration(TextDecoration.ITALIC, false)
+                .append(Component.text(" - " + description, NamedTextColor.GRAY)
+                        .decoration(TextDecoration.ITALIC, false));
+    }
+
+    private Component helpText(String text) {
+        return Component.text(text, NamedTextColor.GRAY)
+                .decoration(TextDecoration.ITALIC, false);
     }
 
     @Override
@@ -373,25 +796,36 @@ public class CodexCommand implements CommandExecutor, TabCompleter {
         List<String> completions = new ArrayList<>();
 
         if (args.length == 1) {
-            completions.add("help");
+            completions.addAll(List.of("help", "anchors", "rift"));
             if (sender.hasPermission("arcanecodex.admin")) {
                 completions.addAll(List.of("reload", "give", "learn", "reset", "inspect", "kit"));
+            }
+        } else if (args.length == 2 && "help".equalsIgnoreCase(args[0])) {
+            int maxHelpPage = sender.hasPermission("arcanecodex.admin") ? 9 : 8;
+            for (int i = 1; i <= maxHelpPage; i++) {
+                completions.add(String.valueOf(i));
             }
         } else if (args.length == 2 && List.of("give", "learn", "reset", "inspect").contains(args[0].toLowerCase())) {
             // Player name completion
             return null; // Bukkit default player completion
         } else if (args.length == 3 && "give".equalsIgnoreCase(args[0])) {
-            completions.addAll(List.of("template", "essence"));
+            completions.addAll(List.of("*", "template", "essence", "item"));
         } else if (args.length == 3 && "learn".equalsIgnoreCase(args[0])) {
             plugin.getEnchantmentRegistry().getAllEnchantments()
                     .forEach(e -> completions.add(e.key()));
         } else if (args.length == 4 && "give".equalsIgnoreCase(args[0])) {
             if ("essence".equalsIgnoreCase(args[2])) {
-                completions.addAll(List.of("combat", "defense", "mining", "arcane",
+                completions.addAll(List.of("*", "combat", "defense", "mining", "arcane",
                         "aquatic", "nether", "ender", "ranged", "movement"));
+            } else if ("item".equalsIgnoreCase(args[2])) {
+                completions.add("*");
+                completions.addAll(ARCANE_ITEM_IDS);
             } else if ("template".equalsIgnoreCase(args[2])) {
+                completions.add("*");
                 plugin.getEnchantmentRegistry().getAllEnchantments()
                         .forEach(e -> completions.add(e.key()));
+            } else if ("*".equals(args[2])) {
+                completions.addAll(List.of("1", "2", "4", "8", "16", "32", "64"));
             }
         } else if (args.length == 4 && "learn".equalsIgnoreCase(args[0])) {
             EnchantmentData data = plugin.getEnchantmentRegistry().getEnchantment(args[2].toLowerCase());
@@ -402,13 +836,17 @@ public class CodexCommand implements CommandExecutor, TabCompleter {
             }
         } else if (args.length == 5 && "give".equalsIgnoreCase(args[0])) {
             if ("template".equalsIgnoreCase(args[2])) {
-                EnchantmentData data = plugin.getEnchantmentRegistry().getEnchantment(args[3].toLowerCase());
-                if (data != null) {
-                    for (int i = 1; i <= data.maxLevel(); i++) {
-                        completions.add(String.valueOf(i));
+                if ("*".equals(args[3])) {
+                    completions.addAll(List.of("*", "1", "2", "3", "4", "5"));
+                } else {
+                    EnchantmentData data = plugin.getEnchantmentRegistry().getEnchantment(args[3].toLowerCase());
+                    if (data != null) {
+                        for (int i = 1; i <= data.maxLevel(); i++) {
+                            completions.add(String.valueOf(i));
+                        }
                     }
                 }
-            } else if ("essence".equalsIgnoreCase(args[2])) {
+            } else if ("essence".equalsIgnoreCase(args[2]) || "item".equalsIgnoreCase(args[2])) {
                 completions.addAll(List.of("1", "2", "4", "8", "16", "32", "64"));
             }
         } else if (args.length == 6 && "give".equalsIgnoreCase(args[0])
@@ -429,6 +867,50 @@ public class CodexCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage(Component.text("Invalid number: " + s, NamedTextColor.RED));
             return -1;
         }
+    }
+
+    private Integer parseCoordinate(String s, CommandSender sender) {
+        try {
+            return Integer.parseInt(s);
+        } catch (NumberFormatException e) {
+            if (sender instanceof Player player) {
+                player.sendActionBar(Component.text("Invalid coordinate: " + s, NamedTextColor.RED));
+            } else {
+                sender.sendMessage(Component.text("Invalid coordinate: " + s, NamedTextColor.RED));
+            }
+            return null;
+        }
+    }
+
+    private boolean consumeArcaneItem(Player player, String id, int amount) {
+        int available = countArcaneItem(player, id);
+        if (available < amount) return false;
+
+        int remaining = amount;
+        var contents = player.getInventory().getContents();
+        for (int i = 0; i < contents.length && remaining > 0; i++) {
+            ItemStack item = contents[i];
+            if (!plugin.getArcaneItems().is(item, id)) continue;
+            int take = Math.min(remaining, item.getAmount());
+            item.setAmount(item.getAmount() - take);
+            remaining -= take;
+        }
+        return true;
+    }
+
+    private int countArcaneItem(Player player, String id) {
+        int available = 0;
+        for (ItemStack item : player.getInventory().getContents()) {
+            if (plugin.getArcaneItems().is(item, id)) available += item.getAmount();
+        }
+        return available;
+    }
+
+    private boolean consumeHeldArcaneItem(Player player, String id, int amount) {
+        ItemStack held = player.getInventory().getItemInMainHand();
+        if (!plugin.getArcaneItems().is(held, id)) return false;
+        held.setAmount(Math.max(0, held.getAmount() - amount));
+        return true;
     }
 
     /** Convert integer to Roman numeral (I-V range). */

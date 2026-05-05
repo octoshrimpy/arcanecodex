@@ -1,5 +1,5 @@
 # ╔═══════════════════════════════════════════════════════════════╗
-# ║                    ARCANE CODEX CONFIG                       ║
+# ║                    ARCANE CODEX CONFIG                        ║
 # ╚═══════════════════════════════════════════════════════════════╝
 
 # ─── Codex ───
@@ -28,13 +28,43 @@ enchanting:
   essence_per_level: 1                # Essence dust per enchantment level
   mending_2_extra_ender_essence: 2    # Additional Ender Essence for Mending II
 
-# ─── Catalysts ───
-catalysts:
-  lapis: 1                            # Lapis Lazuli item → max level I
-  lapis_block: 2                      # Lapis Block → max level II
-  amethyst_block: 3                   # Amethyst Block → max level III
-  emerald_block: 4                    # Emerald Block → max level IV
-  diamond_block: 5                    # Diamond Block → max level V
+# ─── Tier Gems ───
+tier_gems:
+  lapis: 1                            # Lapis Tier Gem item → max level I
+  lapis_block: 2                      # Lapis Tier Gem block → max level II
+  amethyst_block: 3                   # Amethyst Tier Gem → max level III
+  emerald_block: 4                    # Emerald Tier Gem → max level IV
+  diamond_block: 5                    # Diamond Tier Gem → max level V
+
+# ─── Catalyst Economy ───
+economy:
+  amethyst_shard_dust_yield: 2
+
+# ─── Teleportation ───
+teleport:
+  channel_seconds:
+    recall: 8
+    wayfinder_page: 4
+    warpstone: 10
+    deaths_reach: 12
+    coord_rift: 15
+  coord_rift:
+    base_cost: 8
+    per_1000_blocks: 1
+    cooldown_minutes: 20
+    cross_dimension: false
+  unstable_rift:
+    min_range: 2000
+    max_range: 8000
+    cooldown_minutes: 10
+  soul_link:
+    expiry_minutes: 45
+  waystones:
+    travel_cost: 0
+    public_default: false
+  ender_link:
+    request_timeout_seconds: 30
+    charged_cross_dim: false
 
 # ─── Grindstone ───
 grindstone:
@@ -112,7 +142,7 @@ rituals:
   recovery_minutes_per_level: 3        # Minutes until hearts fully recover (per level)
   book_crafting:
     essence_per_level: 1               # Essence dust per enchantment level
-    requires_catalyst: true            # Must supply a catalyst matching the enchantment tier
+    requires_catalyst: true            # Must supply a Tier Gem matching the enchantment tier
 
 # ─── Mob Essence Drops ───
 mob_drops:

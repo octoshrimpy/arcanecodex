@@ -1,0 +1,17 @@
+{
+  "parent": "arcanecodex:school_defense",
+  "display": {
+    "icon": { "id": "minecraft:diamond_pickaxe" },
+    "title": { "text": "School of Mining" },
+    "description": { "text": "Learn every Mining enchantment." },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "efficiency": { "trigger": "minecraft:impossible" },
+    "fortune": { "trigger": "minecraft:impossible" },
+    "silk_touch": { "trigger": "minecraft:impossible" }
+  }
+}

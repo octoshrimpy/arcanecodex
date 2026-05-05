@@ -1,0 +1,15 @@
+{
+  "parent": "arcanecodex:forbidden_science",
+  "display": {
+    "icon": { "id": "minecraft:skeleton_skull" },
+    "title": { "text": "Ultimate Sacrifice" },
+    "description": { "text": "Give your life to the arcane arts." },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "requirement": { "trigger": "minecraft:impossible" }
+  }
+}

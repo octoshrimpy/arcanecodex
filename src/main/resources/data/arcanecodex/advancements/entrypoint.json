@@ -1,0 +1,15 @@
+{
+  "parent": "minecraft:story/enchant_item",
+  "display": {
+    "icon": { "id": "minecraft:written_book" },
+    "title": { "text": "The Old Ways" },
+    "description": { "text": "Leave the slot machine behind." },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "requirement": { "trigger": "minecraft:impossible" }
+  }
+}

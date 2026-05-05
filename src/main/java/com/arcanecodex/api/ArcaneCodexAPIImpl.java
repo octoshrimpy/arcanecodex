@@ -5,6 +5,7 @@ import com.arcanecodex.api.events.*;
 import com.arcanecodex.api.events.EnchantmentLearnedEvent.LearnSource;
 import com.arcanecodex.codex.PlayerCodex;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -106,5 +107,23 @@ public class ArcaneCodexAPIImpl implements ArcaneCodexAPI {
         plugin.getCodexManager().getCodex(player).learnEnchantment(enchantmentKey, level);
         plugin.getCodexManager().saveCodex(player);
         return true;
+    }
+
+    public boolean fireTeleportPerformed(Player player, Location destination) {
+        TeleportPerformedEvent event = new TeleportPerformedEvent(player, destination);
+        Bukkit.getPluginManager().callEvent(event);
+        return !event.isCancelled();
+    }
+
+    public boolean fireWaystoneDiscovered(Player player, Location waystone) {
+        WaystoneDiscoveredEvent event = new WaystoneDiscoveredEvent(player, waystone);
+        Bukkit.getPluginManager().callEvent(event);
+        return !event.isCancelled();
+    }
+
+    public boolean fireSoulLinked(Player player, Location waystone) {
+        SoulLinkedEvent event = new SoulLinkedEvent(player, waystone);
+        Bukkit.getPluginManager().callEvent(event);
+        return !event.isCancelled();
     }
 }

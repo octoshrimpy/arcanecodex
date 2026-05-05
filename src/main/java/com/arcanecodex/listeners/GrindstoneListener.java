@@ -8,6 +8,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryType;
+import org.bukkit.event.inventory.PrepareGrindstoneEvent;
 import org.bukkit.inventory.GrindstoneInventory;
 import org.bukkit.inventory.ItemStack;
 
@@ -40,6 +41,16 @@ public class GrindstoneListener implements Listener {
         this.plugin = plugin;
     }
 
+    @EventHandler
+    public void onPrepareGrindstone(PrepareGrindstoneEvent event) {
+        GrindstoneInventory grindstone = event.getInventory();
+        ItemStack top = grindstone.getItem(0);
+        ItemStack bottom = grindstone.getItem(1);
+        if (isSingleAmethystShard(top, bottom) || isSingleAmethystShard(bottom, top)) {
+            event.setResult(plugin.getArcaneItems().create(com.arcanecodex.items.ArcaneItems.AMETHYST_DUST, 2));
+        }
+    }
+
     /**
      * When a player takes the result from the grindstone, give them Essence Dust
      * instead of XP for the removed enchantments.
@@ -54,6 +65,19 @@ public class GrindstoneListener implements Listener {
         if (event.getCurrentItem() == null || event.getCurrentItem().getType().isAir()) return;
 
         GrindstoneInventory grindstone = (GrindstoneInventory) event.getInventory();
+
+        if (isSingleAmethystShard(grindstone.getItem(0), grindstone.getItem(1))
+                || isSingleAmethystShard(grindstone.getItem(1), grindstone.getItem(0))) {
+            event.setCancelled(true);
+            grindstone.setItem(0, null);
+            grindstone.setItem(1, null);
+            plugin.getServer().getScheduler().runTask(plugin, () -> {
+                ItemStack dust = plugin.getArcaneItems().create(com.arcanecodex.items.ArcaneItems.AMETHYST_DUST, 2);
+                var overflow = player.getInventory().addItem(dust);
+                overflow.values().forEach(dropped -> player.getWorld().dropItemNaturally(player.getLocation(), dropped));
+            });
+            return;
+        }
 
         // Collect all enchantments from both input slots
         Map<String, Integer> removedEnchantments = new HashMap<>();
@@ -88,6 +112,7 @@ public class GrindstoneListener implements Listener {
                     }
                 }
             }
+            plugin.getAdvancementManager().grant(player, "dust_to_dust");
         });
 
         // Reset anvil work counter if configured
@@ -111,5 +136,11 @@ public class GrindstoneListener implements Listener {
             // Use max level if same enchantment appears on both inputs
             accumulator.merge(key, entry.getValue(), Math::max);
         }
+    }
+
+    private boolean isSingleAmethystShard(ItemStack candidate, ItemStack other) {
+        return candidate != null
+                && candidate.getType() == org.bukkit.Material.AMETHYST_SHARD
+                && (other == null || other.getType().isAir());
     }
 }

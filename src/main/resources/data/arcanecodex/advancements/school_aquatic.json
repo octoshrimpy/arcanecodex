@@ -1,0 +1,21 @@
+{
+  "parent": "arcanecodex:blood_and_ink",
+  "display": {
+    "icon": { "id": "minecraft:heart_of_the_sea" },
+    "title": { "text": "School of Aquatic" },
+    "description": { "text": "Learn every Aquatic enchantment." },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "respiration": { "trigger": "minecraft:impossible" },
+    "aqua_affinity": { "trigger": "minecraft:impossible" },
+    "depth_strider": { "trigger": "minecraft:impossible" },
+    "impaling": { "trigger": "minecraft:impossible" },
+    "riptide": { "trigger": "minecraft:impossible" },
+    "loyalty": { "trigger": "minecraft:impossible" },
+    "channeling": { "trigger": "minecraft:impossible" }
+  }
+}

@@ -67,14 +67,18 @@ public class ConfigManager {
         return config().getInt("enchanting.mending_2_extra_ender_essence", 2);
     }
 
-    // ─── Catalysts ───
+    // ─── Tier Gems ───
 
     /**
-     * Get the max enchantment level a catalyst material supports.
-     * @param catalystKey one of: lapis, lapis_block, amethyst_block, emerald_block, diamond_block
+     * Get the max enchantment level a tier gem material supports.
+     * Falls back to the old catalysts key for existing configs.
+     * @param tierGemKey one of: lapis, lapis_block, amethyst_block, emerald_block, diamond_block
      */
-    public int getCatalystMaxLevel(String catalystKey) {
-        return config().getInt("catalysts." + catalystKey, 1);
+    public int getCatalystMaxLevel(String tierGemKey) {
+        if (config().contains("tier_gems." + tierGemKey)) {
+            return config().getInt("tier_gems." + tierGemKey, 1);
+        }
+        return config().getInt("catalysts." + tierGemKey, 1);
     }
 
     // ─── Grindstone ───
@@ -193,6 +197,56 @@ public class ConfigManager {
 
     public boolean isRitualBookCraftRequiresCatalyst() {
         return config().getBoolean("rituals.book_crafting.requires_catalyst", true);
+    }
+
+    // ─── Teleport ───
+
+    public int getTeleportChannelSeconds(String key, int fallback) {
+        return config().getInt("teleport.channel_seconds." + key, fallback);
+    }
+
+    public int getCoordinateRiftBaseCost() {
+        return config().getInt("teleport.coord_rift.base_cost", 8);
+    }
+
+    public int getCoordinateRiftPer1000BlocksCost() {
+        return config().getInt("teleport.coord_rift.per_1000_blocks", 1);
+    }
+
+    public int getCoordinateRiftCooldownMinutes() {
+        return config().getInt("teleport.coord_rift.cooldown_minutes", 20);
+    }
+
+    public boolean isCoordinateRiftCrossDimension() {
+        return config().getBoolean("teleport.coord_rift.cross_dimension", false);
+    }
+
+    public int getUnstableRiftMinRange() {
+        return config().getInt("teleport.unstable_rift.min_range", 2000);
+    }
+
+    public int getUnstableRiftMaxRange() {
+        return config().getInt("teleport.unstable_rift.max_range", 8000);
+    }
+
+    public int getUnstableRiftCooldownMinutes() {
+        return config().getInt("teleport.unstable_rift.cooldown_minutes", 10);
+    }
+
+    public int getSoulLinkExpiryMinutes() {
+        return config().getInt("teleport.soul_link.expiry_minutes", 45);
+    }
+
+    public int getWaystoneTravelCost() {
+        return config().getInt("teleport.waystones.travel_cost", 0);
+    }
+
+    public boolean isWaystonePublicDefault() {
+        return config().getBoolean("teleport.waystones.public_default", false);
+    }
+
+    public int getEnderLinkRequestTimeoutSeconds() {
+        return config().getInt("teleport.ender_link.request_timeout_seconds", 30);
     }
 
     // ─── Mob Drops ───

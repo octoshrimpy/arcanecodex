@@ -1,0 +1,15 @@
+{
+  "parent": "arcanecodex:root",
+  "display": {
+    "icon": { "id": "minecraft:experience_bottle" },
+    "title": { "text": "Blood and Ink" },
+    "description": { "text": "Absorb a template at the Knowledge Altar." },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "requirement": { "trigger": "minecraft:impossible" }
+  }
+}

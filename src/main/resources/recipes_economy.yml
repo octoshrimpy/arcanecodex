@@ -1,0 +1,27 @@
+# Documentation copy of the economy recipes registered in ArcaneCodex.java.
+recipes:
+  amethyst_dust:
+    station: grindstone
+    input: amethyst_shard
+    output: { item: arcanecodex:amethyst_dust, amount: 2 }
+  fermented_pearl:
+    shapeless: [ender_pearl, brown_mushroom, sugar]
+    output: { item: arcanecodex:fermented_pearl, amount: 1 }
+  catalyst_base:
+    shapeless: [amethyst_dust, amethyst_dust, fermented_pearl]
+    output: { item: arcanecodex:catalyst, amount: 4 }
+  catalyst_chorus:
+    shapeless: [amethyst_dust, amethyst_dust, fermented_pearl, chorus_fruit]
+    output: { item: arcanecodex:catalyst, amount: 6 }
+  catalyst_ghast:
+    shapeless: [amethyst_dust, amethyst_dust, amethyst_dust, amethyst_dust, fermented_pearl, ghast_tear]
+    output: { item: arcanecodex:catalyst, amount: 8 }
+  soul_catalyst_echo:
+    shapeless: [amethyst_dust, amethyst_dust, amethyst_dust, amethyst_dust, fermented_pearl, echo_shard]
+    output: { item: arcanecodex:soul_catalyst, amount: 8 }
+  soul_catalyst_wither:
+    shapeless: [amethyst_dust, amethyst_dust, amethyst_dust, amethyst_dust, fermented_pearl, wither_skeleton_skull]
+    output: { item: arcanecodex:soul_catalyst, amount: 8 }
+  spell_page:
+    shapeless: [paper, lapis_lazuli, amethyst_dust]
+    output: { item: arcanecodex:spell_page, amount: 1 }

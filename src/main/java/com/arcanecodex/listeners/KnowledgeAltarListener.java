@@ -3,8 +3,12 @@ package com.arcanecodex.listeners;
 import com.arcanecodex.ArcaneCodex;
 import com.arcanecodex.codex.PlayerCodex;
 import com.arcanecodex.config.RecipeConfig;
-import com.arcanecodex.gui.GUIManager;
 import com.arcanecodex.gui.KnowledgeAltarGUI;
+import com.arcanecodex.ui.ArcaneMenuHolder;
+import com.arcanecodex.ui.MenuItems;
+import com.arcanecodex.ui.MenuType;
+import com.arcanecodex.ui.SlotLayout;
+import com.arcanecodex.ui.UiSession;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Material;
@@ -19,6 +23,8 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
@@ -30,29 +36,6 @@ import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * Handles all Knowledge Altar interactions and Codex item right-click.
- *
- * Any lectern that currently has an Enchanter's Codex resting on it acts as a
- * Knowledge Altar. No special item or recipe is required — just place the Codex
- * on any lectern to activate it.
- *
- * Interactions with a lectern that has a Codex on it:
- *   Regular right-click  — opens the Knowledge Altar GUI (four study modes)
- *   Shift + right-click  — opens the Enchanter's Codex viewer
- *
- * Knowledge Altar GUI modes:
- *   STUDY      — absorb a template → permanent knowledge (XP + heart cost)
- *   EXPERIMENT — combine two essence types → derive an enchantment (XP + heart cost on success)
- *   ITEM_STUDY — study an enchanted item → learn one unknown enchantment (XP + heart cost)
- *   BOOK_CRAFT — craft an enchanted book from a known enchantment (essence + catalyst + XP + heart cost)
- *
- * Also intercepts right-click on the Enchanter's Codex item (in hand, not on a lectern)
- * to open the book GUI directly.
- *
- * Item handling design:
- *   All GUI chrome (tabs, buttons, placeholders) carry PDC key "gui_item = true".
- *   The click handler ALWAYS cancels events and manually manages item movement in
- *   input slots. Shift-clicks from the player's inventory are routed to the first
- *   available input slot. On close, any real items left in input slots are returned.
  */
 public class KnowledgeAltarListener implements Listener {
 
@@ -60,6 +43,10 @@ public class KnowledgeAltarListener implements Listener {
 
     public KnowledgeAltarListener(ArcaneCodex plugin) {
         this.plugin = plugin;
+    }
+
+    private MenuItems menuItems() {
+        return plugin.getGuiManager().getMenuItems();
     }
 
     // ─── Right-click: Knowledge Altar (lectern + codex) + Codex item in hand ───
@@ -72,7 +59,7 @@ public class KnowledgeAltarListener implements Listener {
         Player player = event.getPlayer();
         Block clicked = event.getClickedBlock();
 
-        // ── Lectern with a Codex on it ──
+        // Lectern with a Codex on it
         if (clicked != null && clicked.getType() == Material.LECTERN) {
             BlockState state = clicked.getState();
             if (!(state instanceof Lectern lectern)) return;
@@ -80,25 +67,23 @@ public class KnowledgeAltarListener implements Listener {
             ItemStack bookOnLectern = lectern.getInventory().getItem(0);
             if (isCodex(bookOnLectern)) {
                 if (player.isSneaking()) {
-                    // Shift-click: update book content then let vanilla "take book" run natively
                     plugin.getGuiManager().updateCodexItem(player, bookOnLectern);
                     lectern.getInventory().setItem(0, bookOnLectern);
                 } else {
-                    // Regular click: open Knowledge Altar GUI
                     event.setCancelled(true);
                     if (!player.hasPermission("arcanecodex.use")) {
                         player.sendMessage(Component.text("You don't have permission to use the Knowledge Altar.", NamedTextColor.RED));
                         return;
                     }
-                    plugin.getGuiManager().openKnowledgeAltarMode(player, KnowledgeAltarGUI.Mode.STUDY, clicked);
+                    plugin.getAdvancementManager().grant(player, "open_the_altar");
+                    plugin.getGuiManager().openKnowledgeAltarMode(player, KnowledgeAltarGUI.MODE_STUDY, clicked);
                 }
                 return;
             }
-            // No codex on lectern — let vanilla handle (place/read other books)
             return;
         }
 
-        // ── Codex item right-click in hand (not clicking a lectern) ──
+        // Codex item right-click in hand
         ItemStack held = player.getInventory().getItemInMainHand();
         if (isCodex(held)) {
             event.setCancelled(true);
@@ -111,26 +96,23 @@ public class KnowledgeAltarListener implements Listener {
     @EventHandler
     public void onInventoryClose(InventoryCloseEvent event) {
         if (!(event.getPlayer() instanceof Player player)) return;
-
-        GUIManager.GUISession session = plugin.getGuiManager().getSession(player.getUniqueId());
-        if (session == null || session.type() != GUIManager.GUIType.KNOWLEDGE_ALTAR) return;
+        if (!(event.getInventory().getHolder() instanceof ArcaneMenuHolder holder)) return;
+        if (holder.menuType() != MenuType.KNOWLEDGE_ALTAR) return;
 
         // Return any real items left in input slots
         returnInputSlotItems(player, event.getInventory());
 
-        boolean isTransition = plugin.getGuiManager().consumeGuiTransition(player.getUniqueId());
+        UiSession session = plugin.getGuiManager().getSessionStore().session(player.getUniqueId());
+        boolean isTransition = session.consumeSuppressClose();
         if (!isTransition) {
-            // Real close (ESC, close button) — schedule session clear for next tick
-            // to avoid clearing a session that's being replaced by a new GUI open
             plugin.getServer().getScheduler().runTask(plugin, () -> {
                 if (!player.isOnline()) {
-                    plugin.getGuiManager().clearSession(player.getUniqueId());
+                    plugin.getGuiManager().getSessionStore().clear(player.getUniqueId());
                     return;
                 }
-                // If player now has no custom inventory open, clear the session
                 var topInv = player.getOpenInventory().getTopInventory();
-                if (topInv.getType() == org.bukkit.event.inventory.InventoryType.CRAFTING) {
-                    plugin.getGuiManager().clearSession(player.getUniqueId());
+                if (topInv.getType() == InventoryType.CRAFTING) {
+                    plugin.getGuiManager().getSessionStore().clear(player.getUniqueId());
                 }
             });
         }
@@ -141,190 +123,182 @@ public class KnowledgeAltarListener implements Listener {
     @EventHandler
     public void onInventoryClick(InventoryClickEvent event) {
         if (!(event.getWhoClicked() instanceof Player player)) return;
+        if (!(event.getView().getTopInventory().getHolder() instanceof ArcaneMenuHolder holder)) return;
+        if (holder.menuType() != MenuType.KNOWLEDGE_ALTAR) return;
 
-        GUIManager.GUISession session = plugin.getGuiManager().getSession(player.getUniqueId());
-        if (session == null || session.type() != GUIManager.GUIType.KNOWLEDGE_ALTAR) return;
-
-        // Always cancel — we manage all item movement manually
-        event.setCancelled(true);
-
+        UiSession session = plugin.getGuiManager().getSessionStore().session(player.getUniqueId());
         int slot = event.getRawSlot();
-        int topSize = event.getView().getTopInventory().getSize(); // 27
-        KnowledgeAltarGUI.Mode mode = session.altarMode();
+        int topSize = event.getView().getTopInventory().getSize();
+        String mode = session.altarMode();
 
-        // Shift-click from player inventory → route to first available input slot
+        // Shift-click from player inventory -> route to first available input slot
         if (event.isShiftClick() && slot >= topSize) {
+            event.setCancelled(true);
             handleShiftFromPlayer(player, event, session);
+            refreshGUIAfterInputChange(player, event.getView().getTopInventory(), session);
+            player.updateInventory();
             return;
         }
 
-        // Ignore all other clicks outside the top inventory
+        // Allow normal clicks in player inventory (pick up / put down items on cursor)
         if (slot >= topSize) return;
 
-        // ── Tab switching (only act if switching to a different mode) ──
-        if (slot == KnowledgeAltarGUI.getSlotTabStudy() && mode != KnowledgeAltarGUI.Mode.STUDY) {
-            plugin.getGuiManager().openKnowledgeAltarMode(player, KnowledgeAltarGUI.Mode.STUDY, blockFromSession(session));
-            return;
-        }
-        if (slot == KnowledgeAltarGUI.getSlotTabExperiment() && mode != KnowledgeAltarGUI.Mode.EXPERIMENT) {
-            plugin.getGuiManager().openKnowledgeAltarMode(player, KnowledgeAltarGUI.Mode.EXPERIMENT, blockFromSession(session));
-            return;
-        }
-        if (slot == KnowledgeAltarGUI.getSlotTabItemStudy() && mode != KnowledgeAltarGUI.Mode.ITEM_STUDY) {
-            plugin.getGuiManager().openKnowledgeAltarMode(player, KnowledgeAltarGUI.Mode.ITEM_STUDY, blockFromSession(session));
-            return;
-        }
-        if (slot == KnowledgeAltarGUI.getSlotTabBookCraft() && mode != KnowledgeAltarGUI.Mode.BOOK_CRAFT) {
-            plugin.getGuiManager().openBookCraftList(player, 0, blockFromSession(session));
-            return;
-        }
+        // Cancel all clicks in the top inventory — we manage item movement manually
+        event.setCancelled(true);
 
-        // ── Close ──
-        if (slot == KnowledgeAltarGUI.getSlotClose()) {
-            player.closeInventory();
-            return;
-        }
-
-        // ── Book craft mode routing ──
-        if (mode == KnowledgeAltarGUI.Mode.BOOK_CRAFT) {
-            handleBookCraftClick(player, session, slot, event);
-            return;
-        }
-
-        // ── Confirm ──
-        if (slot == KnowledgeAltarGUI.getSlotConfirm()) {
-            handleStudyConfirm(player, event);
-            return;
-        }
-
-        // ── Input slots — fully manual item handling ──
-        boolean isInput1 = slot == KnowledgeAltarGUI.getSlotInput1();
-        boolean isInput2 = slot == KnowledgeAltarGUI.getSlotInput2() && mode == KnowledgeAltarGUI.Mode.EXPERIMENT;
-        if (isInput1 || isInput2) {
-            handleInputSlotClick(player, event, slot);
-        }
-    }
-
-    // ─── Book Craft click routing ───
-
-    private void handleBookCraftClick(Player player, GUIManager.GUISession session, int slot, InventoryClickEvent event) {
-        if (session.isBookCraftConfirmView()) {
-            // ── Confirm view ──
-            if (slot == KnowledgeAltarGUI.getSlotBack()) {
-                plugin.getGuiManager().openBookCraftList(player, session.bookCraftPage(), blockFromSession(session));
-                return;
-            }
-            if (slot == KnowledgeAltarGUI.getSlotConfirm()) {
-                handleBookCraftConfirm(player, session, event);
-                return;
-            }
-            // Input slots in confirm view
-            if (slot == KnowledgeAltarGUI.getSlotInput1() || slot == KnowledgeAltarGUI.getSlotInput2()) {
-                handleInputSlotClick(player, event, slot);
-            }
-        } else {
-            // ── List view ──
-            if (slot == KnowledgeAltarGUI.getSlotPagePrev()) {
-                int newPage = Math.max(0, session.bookCraftPage() - 1);
-                plugin.getGuiManager().openBookCraftList(player, newPage, blockFromSession(session));
-                return;
-            }
-            if (slot == KnowledgeAltarGUI.getSlotPageNext()) {
-                plugin.getGuiManager().openBookCraftList(player, session.bookCraftPage() + 1, blockFromSession(session));
-                return;
-            }
-
-            // Enchantment slot clicked
-            for (int enchantSlot : KnowledgeAltarGUI.getSlotsEnchantList()) {
-                if (slot == enchantSlot) {
-                    ItemStack clicked = event.getCurrentItem();
-                    if (clicked == null || clicked.getType().isAir() || !clicked.hasItemMeta()) return;
-
-                    var pdc = clicked.getItemMeta().getPersistentDataContainer();
-                    String key   = pdc.get(plugin.key("craft_enchant_key"),   PersistentDataType.STRING);
-                    Integer level = pdc.get(plugin.key("craft_enchant_level"), PersistentDataType.INTEGER);
-                    if (key == null || level == null) return;
-
-                    plugin.getGuiManager().openBookCraftConfirm(player, key, level,
-                            session.altarBlock(), session.bookCraftPage());
+        // Route by action on clicked item
+        String action = menuItems().action(event.getCurrentItem());
+        if (action != null) {
+            switch (action) {
+                case "tab_study" -> {
+                    if (!KnowledgeAltarGUI.MODE_STUDY.equals(mode)) {
+                        plugin.getGuiManager().openKnowledgeAltarMode(player, KnowledgeAltarGUI.MODE_STUDY, blockFromSession(session));
+                        return;
+                    }
+                }
+                case "tab_experiment" -> {
+                    if (!KnowledgeAltarGUI.MODE_EXPERIMENT.equals(mode)) {
+                        plugin.getGuiManager().openKnowledgeAltarMode(player, KnowledgeAltarGUI.MODE_EXPERIMENT, blockFromSession(session));
+                        return;
+                    }
+                }
+                case "tab_item_study" -> {
+                    if (!KnowledgeAltarGUI.MODE_ITEM_STUDY.equals(mode)) {
+                        plugin.getGuiManager().openKnowledgeAltarMode(player, KnowledgeAltarGUI.MODE_ITEM_STUDY, blockFromSession(session));
+                        return;
+                    }
+                }
+                case "tab_book_craft" -> {
+                    if (!KnowledgeAltarGUI.MODE_BOOK_CRAFT.equals(mode)) {
+                        plugin.getGuiManager().openBookCraftList(player, 0, blockFromSession(session));
+                        return;
+                    }
+                }
+                case "close" -> {
+                    player.closeInventory();
                     return;
+                }
+                case "confirm" -> {
+                    if (KnowledgeAltarGUI.MODE_BOOK_CRAFT.equals(mode)) {
+                        handleBookCraftConfirm(player, session, event);
+                    } else {
+                        handleStudyConfirm(player, event, session);
+                    }
+                    refreshGUIAfterInputChange(player, event.getView().getTopInventory(), session);
+                    player.updateInventory();
+                    return;
+                }
+                case "page_prev" -> {
+                    int newPage = Math.max(0, session.bookCraftPage() - 1);
+                    plugin.getGuiManager().openBookCraftList(player, newPage, blockFromSession(session));
+                    return;
+                }
+                case "page_next" -> {
+                    plugin.getGuiManager().openBookCraftList(player, session.bookCraftPage() + 1, blockFromSession(session));
+                    return;
+                }
+                case "back_to_list" -> {
+                    plugin.getGuiManager().openBookCraftList(player, session.bookCraftPage(), blockFromSession(session));
+                    return;
+                }
+                case "select_enchant" -> {
+                    String id = menuItems().id(event.getCurrentItem());
+                    if (id != null && id.contains(":")) {
+                        String[] parts = id.split(":", 2);
+                        String key = parts[0];
+                        int level = Integer.parseInt(parts[1]);
+                        plugin.getGuiManager().openBookCraftConfirm(player, key, level,
+                                session.altarBlock(), session.bookCraftPage());
+                    }
+                    return;
+                }
+                case "cancel", "noop", "input_placeholder" -> {
+                    // input_placeholder falls through to input slot handling below
+                    if (!"input_placeholder".equals(action)) return;
                 }
             }
         }
+
+        // Input slot handling
+        boolean isInput1 = slot == SlotLayout.ALTAR_INPUT_1;
+        boolean isInput2 = slot == SlotLayout.ALTAR_INPUT_2 &&
+                (KnowledgeAltarGUI.MODE_EXPERIMENT.equals(mode) ||
+                 (KnowledgeAltarGUI.MODE_BOOK_CRAFT.equals(mode) && session.isBookCraftConfirmView()));
+        if (isInput1 || isInput2) {
+            handleInputSlotClick(player, event, slot);
+            refreshGUIAfterInputChange(player, event.getView().getTopInventory(), session);
+        }
+
+        player.updateInventory();
+    }
+
+    // ─── Inventory drag ───
+
+    @EventHandler
+    public void onInventoryDrag(InventoryDragEvent event) {
+        if (!(event.getWhoClicked() instanceof Player player)) return;
+        if (!(event.getView().getTopInventory().getHolder() instanceof ArcaneMenuHolder holder)) return;
+        if (holder.menuType() != MenuType.KNOWLEDGE_ALTAR) return;
+        event.setCancelled(true);
+        player.updateInventory();
     }
 
     // ─── Input slot item management ───
 
-    /**
-     * Manually handle a click on an input slot.
-     * Swaps cursor and slot content; restores the empty placeholder when item is removed.
-     */
     private void handleInputSlotClick(Player player, InventoryClickEvent event, int slot) {
         Inventory topInv = event.getView().getTopInventory();
         ItemStack cursor = event.getCursor();
         ItemStack current = topInv.getItem(slot);
 
-        boolean currentIsGui = KnowledgeAltarGUI.isGuiItem(plugin.key("gui_item"), current);
+        boolean currentIsGui = menuItems().isGuiItem(current);
 
         if (cursor != null && !cursor.getType().isAir()) {
             if (currentIsGui) {
-                // Empty slot — place cursor item
                 topInv.setItem(slot, cursor.clone());
                 event.getView().setCursor(new ItemStack(Material.AIR));
             } else {
-                // Occupied slot — swap cursor and slot
                 event.getView().setCursor(current.clone());
                 topInv.setItem(slot, cursor.clone());
             }
         } else if (!currentIsGui && current != null && !current.getType().isAir()) {
-            // Take item from slot — restore empty placeholder
             event.getView().setCursor(current.clone());
-            topInv.setItem(slot, plugin.getGuiManager().getKnowledgeAltarGUI().emptyInputSlot());
+            topInv.setItem(slot, menuItems().emptyInputSlot());
         }
     }
 
-    /**
-     * Route a shift-click from the player's inventory to the first available input slot.
-     */
-    private void handleShiftFromPlayer(Player player, InventoryClickEvent event, GUIManager.GUISession session) {
+    private void handleShiftFromPlayer(Player player, InventoryClickEvent event, UiSession session) {
         ItemStack clicked = event.getCurrentItem();
         if (clicked == null || clicked.getType().isAir()) return;
 
-        KnowledgeAltarGUI.Mode mode = session.altarMode();
+        String mode = session.altarMode();
         Inventory topInv = event.getView().getTopInventory();
 
-        // Determine which input slots accept items in this mode/view
         int[] inputSlots;
-        if (mode == KnowledgeAltarGUI.Mode.EXPERIMENT) {
-            inputSlots = new int[]{KnowledgeAltarGUI.getSlotInput1(), KnowledgeAltarGUI.getSlotInput2()};
-        } else if (mode == KnowledgeAltarGUI.Mode.BOOK_CRAFT && session.isBookCraftConfirmView()) {
-            inputSlots = new int[]{KnowledgeAltarGUI.getSlotInput1(), KnowledgeAltarGUI.getSlotInput2()};
-        } else if (mode == KnowledgeAltarGUI.Mode.BOOK_CRAFT) {
-            return; // List view has no input slots
+        if (KnowledgeAltarGUI.MODE_EXPERIMENT.equals(mode)) {
+            inputSlots = new int[]{SlotLayout.ALTAR_INPUT_1, SlotLayout.ALTAR_INPUT_2};
+        } else if (KnowledgeAltarGUI.MODE_BOOK_CRAFT.equals(mode) && session.isBookCraftConfirmView()) {
+            inputSlots = new int[]{SlotLayout.ALTAR_INPUT_1, SlotLayout.ALTAR_INPUT_2};
+        } else if (KnowledgeAltarGUI.MODE_BOOK_CRAFT.equals(mode)) {
+            return;
         } else {
-            inputSlots = new int[]{KnowledgeAltarGUI.getSlotInput1()};
+            inputSlots = new int[]{SlotLayout.ALTAR_INPUT_1};
         }
 
         for (int inputSlot : inputSlots) {
             ItemStack existing = topInv.getItem(inputSlot);
-            if (KnowledgeAltarGUI.isGuiItem(plugin.key("gui_item"), existing)) {
+            if (menuItems().isGuiItem(existing)) {
                 topInv.setItem(inputSlot, clicked.clone());
                 event.setCurrentItem(new ItemStack(Material.AIR));
                 return;
             }
         }
-        // No available input slot — item stays in player inventory
     }
 
-    /**
-     * Return any real items from input slots to the player's inventory.
-     * Called on inventory close (both real close and tab switch).
-     */
     private void returnInputSlotItems(Player player, Inventory inv) {
-        for (int slot : new int[]{KnowledgeAltarGUI.getSlotInput1(), KnowledgeAltarGUI.getSlotInput2()}) {
+        for (int slot : new int[]{SlotLayout.ALTAR_INPUT_1, SlotLayout.ALTAR_INPUT_2}) {
             ItemStack item = inv.getItem(slot);
             if (item == null || item.getType().isAir()) continue;
-            if (KnowledgeAltarGUI.isGuiItem(plugin.key("gui_item"), item)) continue;
+            if (menuItems().isGuiItem(item)) continue;
 
             var leftover = player.getInventory().addItem(item.clone());
             leftover.values().forEach(l -> player.getWorld().dropItemNaturally(player.getLocation(), l));
@@ -333,45 +307,44 @@ public class KnowledgeAltarListener implements Listener {
 
     // ─── Confirm handlers ───
 
-    private void handleStudyConfirm(Player player, InventoryClickEvent event) {
-        GUIManager.GUISession session = plugin.getGuiManager().getSession(player.getUniqueId());
-        if (session == null) return;
+    private void handleStudyConfirm(Player player, InventoryClickEvent event, UiSession session) {
+        ItemStack input1 = event.getInventory().getItem(SlotLayout.ALTAR_INPUT_1);
+        ItemStack input2 = event.getInventory().getItem(SlotLayout.ALTAR_INPUT_2);
 
-        ItemStack input1 = event.getInventory().getItem(KnowledgeAltarGUI.getSlotInput1());
-        ItemStack input2 = event.getInventory().getItem(KnowledgeAltarGUI.getSlotInput2());
-
-        // If the slot contains a GUI placeholder, treat as empty
-        if (KnowledgeAltarGUI.isGuiItem(plugin.key("gui_item"), input1)) input1 = null;
-        if (KnowledgeAltarGUI.isGuiItem(plugin.key("gui_item"), input2)) input2 = null;
+        if (menuItems().isGuiItem(input1)) input1 = null;
+        if (menuItems().isGuiItem(input2)) input2 = null;
 
         if (input1 == null) return;
 
         switch (session.altarMode()) {
-            case STUDY -> {
+            case KnowledgeAltarGUI.MODE_STUDY -> {
                 String enchantKey = plugin.getTemplateItem().getTemplateEnchantment(input1);
                 if (enchantKey != null) {
                     int level = plugin.getTemplateItem().getTemplateLevel(input1);
-                    handleTemplateStudy(player, enchantKey, level, input1, event);
+                    handleTemplateStudy(player, enchantKey, level, input1, event, session);
+                } else {
+                    player.sendMessage(Component.text("This is not an Enchantment Template.", NamedTextColor.RED));
                 }
             }
-            case EXPERIMENT -> {
+            case KnowledgeAltarGUI.MODE_EXPERIMENT -> {
                 if (input2 == null) {
                     player.sendMessage(Component.text("Place two essence items to experiment.", NamedTextColor.YELLOW));
                     return;
                 }
                 handleExperimentation(player, input1, input2, session, event);
             }
-            case ITEM_STUDY -> {
+            case KnowledgeAltarGUI.MODE_ITEM_STUDY -> {
                 if (!input1.getEnchantments().isEmpty() || hasEnchantedStorageMeta(input1)) {
-                    handleItemStudy(player, input1, event);
+                    handleItemStudy(player, input1, event, session);
+                } else {
+                    player.sendMessage(Component.text("This item has no enchantments to study.", NamedTextColor.RED));
                 }
             }
-            default -> { /* BOOK_CRAFT is handled separately */ }
         }
     }
 
     private void handleTemplateStudy(Player player, String enchantKey, int level,
-                                      ItemStack template, InventoryClickEvent event) {
+                                      ItemStack template, InventoryClickEvent event, UiSession session) {
         PlayerCodex codex = plugin.getCodexManager().getCodex(player);
 
         if (codex.knows(enchantKey, level)) {
@@ -388,8 +361,7 @@ public class KnowledgeAltarListener implements Listener {
         if (!player.hasPermission("arcanecodex.bypass.studycost")) {
             template.setAmount(template.getAmount() - 1);
             if (template.getAmount() <= 0) {
-                event.getInventory().setItem(KnowledgeAltarGUI.getSlotInput1(),
-                        plugin.getGuiManager().getKnowledgeAltarGUI().emptyInputSlot());
+                event.getInventory().setItem(SlotLayout.ALTAR_INPUT_1, menuItems().emptyInputSlot());
             }
         }
 
@@ -407,16 +379,24 @@ public class KnowledgeAltarListener implements Listener {
             player.playSound(player.getLocation(), org.bukkit.Sound.BLOCK_ENCHANTMENT_TABLE_USE, 1.0f, 1.0f);
         }
 
-        plugin.getGuiManager().openKnowledgeAltarMode(player, KnowledgeAltarGUI.Mode.STUDY,
-                blockFromSession(plugin.getGuiManager().getSession(player.getUniqueId())));
+        // Refresh in place — don't reopen the GUI, so remaining templates stay in slots
+        refreshGUIAfterInputChange(player, event.getView().getTopInventory(), session);
     }
 
     private void handleExperimentation(Player player, ItemStack input1, ItemStack input2,
-                                        GUIManager.GUISession session, InventoryClickEvent event) {
+                                        UiSession session, InventoryClickEvent event) {
         String essence1 = plugin.getEssenceDust().getEssenceType(input1);
         String essence2 = plugin.getEssenceDust().getEssenceType(input2);
         if (essence1 == null || essence2 == null) {
             player.sendMessage(Component.text("Place Essence Dust items to experiment.", NamedTextColor.YELLOW));
+            return;
+        }
+        if (!player.getInventory().contains(Material.EXPERIENCE_BOTTLE)) {
+            player.sendMessage(Component.text("Experimentation requires Fuel: XP Bottle.", NamedTextColor.YELLOW));
+            return;
+        }
+        if (!hasSpellPage(player)) {
+            player.sendMessage(Component.text("Experimentation requires Instruction: Spell Page.", NamedTextColor.YELLOW));
             return;
         }
 
@@ -442,30 +422,27 @@ public class KnowledgeAltarListener implements Listener {
         Block altarBlock = blockFromSession(session);
         double chance = calculateExperimentChance(altarBlock) * chosen.chanceModifier();
 
-        // Consume essence (always, win or lose)
+        boolean success = ThreadLocalRandom.current().nextDouble() < chance;
+
+        if (success && !player.hasPermission("arcanecodex.bypass.studycost")) {
+            if (!plugin.getSacrificeManager().applySacrifice(player, chosen.maxLevel())) {
+                return;
+            }
+        }
+
         input1.setAmount(input1.getAmount() - 1);
         input2.setAmount(input2.getAmount() - 1);
+        player.getInventory().removeItem(new ItemStack(Material.EXPERIENCE_BOTTLE, 1));
+        removeSpellPage(player);
         if (input1.getAmount() <= 0)
-            event.getInventory().setItem(KnowledgeAltarGUI.getSlotInput1(),
-                    plugin.getGuiManager().getKnowledgeAltarGUI().emptyInputSlot());
+            event.getInventory().setItem(SlotLayout.ALTAR_INPUT_1, menuItems().emptyInputSlot());
         if (input2.getAmount() <= 0)
-            event.getInventory().setItem(KnowledgeAltarGUI.getSlotInput2(),
-                    plugin.getGuiManager().getKnowledgeAltarGUI().emptyInputSlot());
+            event.getInventory().setItem(SlotLayout.ALTAR_INPUT_2, menuItems().emptyInputSlot());
 
-        boolean success = ThreadLocalRandom.current().nextDouble() < chance;
         plugin.getApiImpl().fireExperimentation(player, essence1, essence2,
                 chosen.outputEnchantment(), chosen.maxLevel(), success, chance);
 
         if (success) {
-            if (!player.hasPermission("arcanecodex.bypass.studycost")) {
-                if (!plugin.getSacrificeManager().applySacrifice(player, chosen.maxLevel())) {
-                    // Can't afford sacrifice — refund essence
-                    input1.setAmount(input1.getAmount() + 1);
-                    input2.setAmount(input2.getAmount() + 1);
-                    return;
-                }
-            }
-
             codex.learnEnchantment(chosen.outputEnchantment(), chosen.maxLevel());
             plugin.getApiImpl().fireEnchantmentLearned(player, chosen.outputEnchantment(),
                     chosen.maxLevel(), com.arcanecodex.api.events.EnchantmentLearnedEvent.LearnSource.EXPERIMENTATION);
@@ -482,10 +459,11 @@ public class KnowledgeAltarListener implements Listener {
                     "Experiment failed. (" + pct + "% chance) Essence dust consumed.", NamedTextColor.RED));
         }
 
-        plugin.getGuiManager().openKnowledgeAltarMode(player, KnowledgeAltarGUI.Mode.EXPERIMENT, altarBlock);
+        // Refresh in place — don't reopen the GUI, so remaining essence stays in slots
+        refreshGUIAfterInputChange(player, event.getView().getTopInventory(), session);
     }
 
-    private void handleItemStudy(Player player, ItemStack item, InventoryClickEvent event) {
+    private void handleItemStudy(Player player, ItemStack item, InventoryClickEvent event, UiSession session) {
         PlayerCodex codex = plugin.getCodexManager().getCodex(player);
 
         var unknownEnchants = item.getEnchantments().entrySet().stream()
@@ -512,8 +490,7 @@ public class KnowledgeAltarListener implements Listener {
         }
 
         item.setAmount(0);
-        event.getInventory().setItem(KnowledgeAltarGUI.getSlotInput1(),
-                plugin.getGuiManager().getKnowledgeAltarGUI().emptyInputSlot());
+        event.getInventory().setItem(SlotLayout.ALTAR_INPUT_1, menuItems().emptyInputSlot());
 
         codex.learnEnchantment(enchantKey, level);
         plugin.getApiImpl().fireEnchantmentLearned(player, enchantKey, level,
@@ -527,20 +504,18 @@ public class KnowledgeAltarListener implements Listener {
                         com.arcanecodex.commands.CodexCommand.toRoman(level) + "!",
                 NamedTextColor.GREEN));
 
-        plugin.getGuiManager().openKnowledgeAltarMode(player, KnowledgeAltarGUI.Mode.ITEM_STUDY,
-                blockFromSession(plugin.getGuiManager().getSession(player.getUniqueId())));
+        refreshGUIAfterInputChange(player, event.getView().getTopInventory(), session);
     }
 
-    private void handleBookCraftConfirm(Player player, GUIManager.GUISession session, InventoryClickEvent event) {
+    private void handleBookCraftConfirm(Player player, UiSession session, InventoryClickEvent event) {
         String enchantKey  = session.bookCraftEnchantKey();
         int enchantLevel   = session.bookCraftEnchantLevel();
 
-        ItemStack essenceSlot  = event.getInventory().getItem(KnowledgeAltarGUI.getSlotInput1());
-        ItemStack catalystSlot = event.getInventory().getItem(KnowledgeAltarGUI.getSlotInput2());
+        ItemStack essenceSlot  = event.getInventory().getItem(SlotLayout.ALTAR_INPUT_1);
+        ItemStack catalystSlot = event.getInventory().getItem(SlotLayout.ALTAR_INPUT_2);
 
-        // Treat GUI placeholders as empty
-        if (KnowledgeAltarGUI.isGuiItem(plugin.key("gui_item"), essenceSlot))  essenceSlot  = null;
-        if (KnowledgeAltarGUI.isGuiItem(plugin.key("gui_item"), catalystSlot)) catalystSlot = null;
+        if (menuItems().isGuiItem(essenceSlot))  essenceSlot  = null;
+        if (menuItems().isGuiItem(catalystSlot)) catalystSlot = null;
 
         int essenceNeeded = plugin.getConfigManager().getRitualBookCraftEssencePerLevel() * enchantLevel;
 
@@ -564,7 +539,7 @@ public class KnowledgeAltarListener implements Listener {
             Material requiredCatalyst = catalystForLevel(enchantLevel);
             if (catalystSlot == null || catalystSlot.getType() != requiredCatalyst) {
                 player.sendMessage(Component.text(
-                        "Wrong catalyst. Need: " + catalystNameForLevel(enchantLevel), NamedTextColor.RED));
+                        "Wrong Tier Gem. Need: " + tierGemNameForLevel(enchantLevel), NamedTextColor.RED));
                 return;
             }
         }
@@ -581,14 +556,12 @@ public class KnowledgeAltarListener implements Listener {
 
         essenceSlot.setAmount(essenceSlot.getAmount() - essenceNeeded);
         if (essenceSlot.getAmount() <= 0)
-            event.getInventory().setItem(KnowledgeAltarGUI.getSlotInput1(),
-                    plugin.getGuiManager().getKnowledgeAltarGUI().emptyInputSlot());
+            event.getInventory().setItem(SlotLayout.ALTAR_INPUT_1, menuItems().emptyInputSlot());
 
         if (plugin.getConfigManager().isRitualBookCraftRequiresCatalyst() && catalystSlot != null) {
             catalystSlot.setAmount(catalystSlot.getAmount() - 1);
             if (catalystSlot.getAmount() <= 0)
-                event.getInventory().setItem(KnowledgeAltarGUI.getSlotInput2(),
-                        plugin.getGuiManager().getKnowledgeAltarGUI().emptyInputSlot());
+                event.getInventory().setItem(SlotLayout.ALTAR_INPUT_2, menuItems().emptyInputSlot());
         }
 
         Enchantment bukkit = org.bukkit.Registry.ENCHANTMENT.get(
@@ -614,6 +587,8 @@ public class KnowledgeAltarListener implements Listener {
                 "Crafted: " + name + " " + com.arcanecodex.commands.CodexCommand.toRoman(enchantLevel) + " book!",
                 NamedTextColor.GREEN));
         player.playSound(player.getLocation(), org.bukkit.Sound.BLOCK_ENCHANTMENT_TABLE_USE, 1.0f, 0.8f);
+
+        plugin.getAdvancementManager().grant(player, "im_the_villager_now");
 
         plugin.getGuiManager().openBookCraftList(player, session.bookCraftPage(), blockFromSession(session));
     }
@@ -649,9 +624,15 @@ public class KnowledgeAltarListener implements Listener {
         return count;
     }
 
+    // ─── GUI refresh ───
+
+    private void refreshGUIAfterInputChange(Player player, Inventory topInv, UiSession session) {
+        plugin.getGuiManager().getKnowledgeAltarGUI().refreshDynamicSlots(topInv, player, session);
+    }
+
     // ─── Utilities ───
 
-    private Block blockFromSession(GUIManager.GUISession session) {
+    private Block blockFromSession(UiSession session) {
         if (session == null || session.altarBlock() == null) return null;
         return session.altarBlock().getBlock();
     }
@@ -677,14 +658,30 @@ public class KnowledgeAltarListener implements Listener {
         };
     }
 
-    private String catalystNameForLevel(int level) {
+    private String tierGemNameForLevel(int level) {
         return switch (level) {
-            case 1  -> "Lapis Lazuli";
-            case 2  -> "Lapis Block";
-            case 3  -> "Amethyst Block";
-            case 4  -> "Emerald Block";
-            default -> "Diamond Block";
+            case 1  -> "Lapis Tier Gem";
+            case 2  -> "Lapis Tier Gem Block";
+            case 3  -> "Amethyst Tier Gem";
+            case 4  -> "Emerald Tier Gem";
+            default -> "Diamond Tier Gem";
         };
     }
 
+    private boolean hasSpellPage(Player player) {
+        for (ItemStack item : player.getInventory().getContents()) {
+            if (plugin.getArcaneItems().is(item, com.arcanecodex.items.ArcaneItems.SPELL_PAGE)) return true;
+        }
+        return false;
+    }
+
+    private void removeSpellPage(Player player) {
+        var contents = player.getInventory().getContents();
+        for (int i = 0; i < contents.length; i++) {
+            ItemStack item = contents[i];
+            if (!plugin.getArcaneItems().is(item, com.arcanecodex.items.ArcaneItems.SPELL_PAGE)) continue;
+            item.setAmount(item.getAmount() - 1);
+            return;
+        }
+    }
 }

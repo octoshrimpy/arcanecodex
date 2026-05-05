@@ -1,0 +1,19 @@
+{
+  "parent": "arcanecodex:school_combat",
+  "display": {
+    "icon": { "id": "minecraft:shield" },
+    "title": { "text": "School of Defense" },
+    "description": { "text": "Learn every Defense enchantment." },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "protection": { "trigger": "minecraft:impossible" },
+    "fire_protection": { "trigger": "minecraft:impossible" },
+    "blast_protection": { "trigger": "minecraft:impossible" },
+    "projectile_protection": { "trigger": "minecraft:impossible" },
+    "thorns": { "trigger": "minecraft:impossible" }
+  }
+}

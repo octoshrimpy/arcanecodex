@@ -2,11 +2,13 @@ package com.arcanecodex.listeners;
 
 import com.arcanecodex.ArcaneCodex;
 import com.arcanecodex.gui.ChiselGUI;
-import com.arcanecodex.gui.GUIManager;
+import com.arcanecodex.ui.ArcaneMenuHolder;
+import com.arcanecodex.ui.MenuItems;
+import com.arcanecodex.ui.MenuType;
+import com.arcanecodex.ui.UiSession;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Material;
-import org.bukkit.NamespacedKey;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -14,7 +16,6 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
-import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
@@ -23,45 +24,27 @@ import org.bukkit.inventory.meta.EnchantmentStorageMeta;
 import org.bukkit.persistence.PersistentDataType;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * Handles the Enchantment Chisel tool for targeted enchantment removal.
- *
- * Usage:
- * 1. Player holds the Chisel in their main hand
- * 2. Right-clicks on an enchanted item in their inventory (or uses a command)
- *    OR: Right-clicks while sneaking to open a selection GUI
- * 3. GUI shows all enchantments on the target item
- * 4. Player clicks one to extract it
- *
- * Result:
- * - Selected enchantment is removed from the target item
- * - An Enchanted Book with that enchantment is created (if config: returns_book = true)
- * - OR: the enchantment is simply destroyed (if config: returns_book = false)
- * - Chisel loses 1 durability
- * - All other enchantments on the target remain untouched
- *
- * This is the surgical alternative to the grindstone (which strips ALL enchantments).
  */
 public class ChiselListener implements Listener {
 
     private final ArcaneCodex plugin;
 
-    /** Tracks which item the player is chiseling (for the GUI interaction) */
-    private final Map<UUID, ItemStack> chiselTargets = new HashMap<>();
-
     public ChiselListener(ArcaneCodex plugin) {
         this.plugin = plugin;
     }
 
+    private MenuItems menuItems() {
+        return plugin.getGuiManager().getMenuItems();
+    }
+
     /**
      * Detect when a player right-clicks while holding the Chisel.
-     * Opens a GUI to select an item from their inventory to chisel.
      */
     @EventHandler
     public void onPlayerInteract(PlayerInteractEvent event) {
@@ -79,7 +62,6 @@ public class ChiselListener implements Listener {
 
         event.setCancelled(true);
 
-        // For now: chisel the item in the off-hand
         ItemStack offHand = player.getInventory().getItemInOffHand();
         if (offHand.getType().isAir() || offHand.getEnchantments().isEmpty()) {
             player.sendMessage(Component.text(
@@ -88,8 +70,9 @@ public class ChiselListener implements Listener {
             return;
         }
 
-        // Store the target and open the Chisel GUI
-        chiselTargets.put(player.getUniqueId(), offHand);
+        // Store the target in session and open the Chisel GUI
+        UiSession session = plugin.getGuiManager().getSessionStore().session(player.getUniqueId());
+        session.setChiselTarget(offHand);
         plugin.getGuiManager().openChisel(player, offHand);
     }
 
@@ -99,23 +82,22 @@ public class ChiselListener implements Listener {
     @EventHandler
     public void onInventoryClick(InventoryClickEvent event) {
         if (!(event.getWhoClicked() instanceof Player player)) return;
-
-        GUIManager.GUISession session = plugin.getGuiManager().getSession(player.getUniqueId());
-        if (session == null || session.type() != GUIManager.GUIType.CHISEL) return;
+        if (!(event.getView().getTopInventory().getHolder() instanceof ArcaneMenuHolder holder)) return;
+        if (holder.menuType() != MenuType.CHISEL) return;
 
         event.setCancelled(true);
 
-        int slot = event.getRawSlot();
+        String action = menuItems().action(event.getCurrentItem());
+        if (action == null) return;
 
-        // Cancel button (slot 22)
-        if (slot == 22) {
-            player.closeInventory();
-            return;
-        }
-
-        // Enchantment selection (slots 9-17)
-        if (slot >= 9 && slot <= 17) {
-            handleEnchantmentExtraction(player, slot - 9);
+        switch (action) {
+            case "cancel" -> player.closeInventory();
+            case "extract" -> {
+                String id = menuItems().id(event.getCurrentItem());
+                if (id != null) {
+                    handleEnchantmentExtraction(player, Integer.parseInt(id));
+                }
+            }
         }
     }
 
@@ -124,23 +106,21 @@ public class ChiselListener implements Listener {
      */
     @EventHandler
     public void onInventoryClose(InventoryCloseEvent event) {
-        if (event.getPlayer() instanceof Player player) {
-            chiselTargets.remove(player.getUniqueId());
-            plugin.getGuiManager().clearSession(player.getUniqueId());
-        }
+        if (!(event.getPlayer() instanceof Player player)) return;
+        if (!(event.getInventory().getHolder() instanceof ArcaneMenuHolder holder)) return;
+        if (holder.menuType() != MenuType.CHISEL) return;
+
+        plugin.getGuiManager().getSessionStore().clear(player.getUniqueId());
     }
 
     /**
      * Extract a specific enchantment from the target item.
-     *
-     * @param player the player using the chisel
-     * @param enchantmentIndex index of the enchantment to extract (order from getEnchantments)
      */
     private void handleEnchantmentExtraction(Player player, int enchantmentIndex) {
-        ItemStack target = chiselTargets.get(player.getUniqueId());
+        UiSession session = plugin.getGuiManager().getSessionStore().session(player.getUniqueId());
+        ItemStack target = session.chiselTarget();
         if (target == null || target.getEnchantments().isEmpty()) return;
 
-        // Get the enchantment at the given index
         List<Map.Entry<Enchantment, Integer>> enchantList = new ArrayList<>(target.getEnchantments().entrySet());
         if (enchantmentIndex >= enchantList.size()) return;
 
@@ -148,17 +128,14 @@ public class ChiselListener implements Listener {
         Enchantment enchant = chosen.getKey();
         int level = chosen.getValue();
 
-        // Remove enchantment from target item
         target.removeEnchantment(enchant);
 
-        // Roll for extraction outcome
         double roll = ThreadLocalRandom.current().nextDouble();
         double successChance = plugin.getConfigManager().getChiselSuccessChance();
         double partialChance = plugin.getConfigManager().getChiselPartialChance();
         String enchantName = ChiselGUI.formatEnchantmentName(enchant);
 
         if (plugin.getConfigManager().doesChiselReturnBook() && roll < successChance) {
-            // Full success: book at original level
             ItemStack book = new ItemStack(Material.ENCHANTED_BOOK);
             EnchantmentStorageMeta bookMeta = (EnchantmentStorageMeta) book.getItemMeta();
             bookMeta.addStoredEnchant(enchant, level, true);
@@ -170,7 +147,6 @@ public class ChiselListener implements Listener {
                     NamedTextColor.GREEN));
 
         } else if (plugin.getConfigManager().doesChiselReturnBook() && roll < successChance + partialChance && level > 1) {
-            // Partial success: book at one level lower
             int reducedLevel = level - 1;
             ItemStack book = new ItemStack(Material.ENCHANTED_BOOK);
             EnchantmentStorageMeta bookMeta = (EnchantmentStorageMeta) book.getItemMeta();
@@ -184,7 +160,6 @@ public class ChiselListener implements Listener {
                     NamedTextColor.YELLOW));
 
         } else {
-            // Complete fail: essence dust of the enchantment's school
             String enchantKey = enchant.getKey().getKey();
             var enchantData = plugin.getEnchantmentRegistry().getEnchantment(enchantKey);
             String essenceType = enchantData != null ? enchantData.essenceType() : "arcane";
@@ -201,20 +176,20 @@ public class ChiselListener implements Listener {
                     NamedTextColor.RED));
         }
 
-        // Damage the chisel (1 durability per extraction)
+        // Damage the chisel
         ItemStack chisel = player.getInventory().getItemInMainHand();
         if (isChisel(chisel) && chisel.getItemMeta() instanceof Damageable damageable) {
             int maxDura = plugin.getConfigManager().getChiselDurability();
             damageable.setDamage(damageable.getDamage() + 1);
             if (damageable.getDamage() >= maxDura) {
-                chisel.setAmount(0); // Break the chisel
+                chisel.setAmount(0);
                 player.sendMessage(Component.text("Your Enchantment Chisel broke!", NamedTextColor.RED));
             } else {
                 chisel.setItemMeta(damageable);
             }
         }
 
-        // Close GUI
+        plugin.getAdvancementManager().grant(player, "surgical_extraction");
         player.closeInventory();
     }
 

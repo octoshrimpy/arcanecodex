@@ -22,6 +22,18 @@ permissions:
   arcanecodex.chisel:
     description: Use the Enchantment Chisel
     default: true
+  arcanecodex.teleport:
+    description: Use ArcaneCodex teleport items and Waystones
+    default: true
+    children:
+      arcanecodex.teleport.waystone: true
+      arcanecodex.teleport.rift: true
+  arcanecodex.teleport.waystone:
+    description: Use Waystone travel
+    default: true
+  arcanecodex.teleport.rift:
+    description: Use Coordinate Rift and unstable teleport items
+    default: true
   arcanecodex.admin:
     description: All admin commands
     default: op

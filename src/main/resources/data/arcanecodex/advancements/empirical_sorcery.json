@@ -1,0 +1,15 @@
+{
+  "parent": "arcanecodex:blood_and_ink",
+  "display": {
+    "icon": { "id": "minecraft:glowstone_dust" },
+    "title": { "text": "Empirical Sorcery" },
+    "description": { "text": "Derive an enchantment by combining two essence types." },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "requirement": { "trigger": "minecraft:impossible" }
+  }
+}

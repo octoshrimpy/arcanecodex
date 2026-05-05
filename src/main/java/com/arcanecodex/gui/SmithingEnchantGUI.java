@@ -3,10 +3,13 @@ package com.arcanecodex.gui;
 import com.arcanecodex.ArcaneCodex;
 import com.arcanecodex.commands.CodexCommand;
 import com.arcanecodex.enchanting.EnchantmentData;
+import com.arcanecodex.ui.MenuFactory;
+import com.arcanecodex.ui.MenuItems;
+import com.arcanecodex.ui.MenuType;
+import com.arcanecodex.ui.SlotLayout;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
-import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
@@ -17,46 +20,29 @@ import java.util.List;
 
 /**
  * Chest GUI for selecting an enchantment to apply at the smithing table.
- *
- * Opens when the player clicks the result slot in the smithing table while
- * Essence Dust is in the left slot. The smithing table closes and items return
- * to player inventory; this GUI then handles the selection and direct application.
- *
- * Layout (27-slot chest):
- *   Row 1, slot 4: Target item display
- *   Row 2: Enchantment options (up to 9)
- *   Row 3, slot 22: Cancel
- *
- * Clicking an enchantment:
- *   1. Validates the player still has the required essence + catalyst + item
- *   2. Consumes essence (amount = level × essence_per_level) + 1 catalyst
- *   3. Applies the enchantment to the item
- *   4. Closes the GUI
  */
 public class SmithingEnchantGUI {
 
     private final ArcaneCodex plugin;
+    private final MenuFactory menuFactory;
+    private final MenuItems menuItems;
 
     private static final Component TITLE = Component.text("Select Enchantment", NamedTextColor.DARK_PURPLE);
 
-    public SmithingEnchantGUI(ArcaneCodex plugin) {
+    public SmithingEnchantGUI(ArcaneCodex plugin, MenuFactory menuFactory, MenuItems menuItems) {
         this.plugin = plugin;
+        this.menuFactory = menuFactory;
+        this.menuItems = menuItems;
     }
 
     /**
      * Build the enchantment selection inventory.
-     *
-     * @param player         the player
-     * @param available      list of compatible enchantments the player knows
-     * @param targetItem     the item to be enchanted (for display only)
-     * @param essenceType    the essence type required
-     * @param catalystMat    the catalyst material required
      */
     public Inventory buildEnchantInventory(Player player, List<EnchantmentData> available,
                                             ItemStack targetItem, String essenceType, Material catalystMat) {
-        Inventory inv = Bukkit.createInventory(null, 27, TITLE);
+        Inventory inv = menuFactory.create(MenuType.SMITHING_ENCHANT, essenceType, 27, TITLE);
 
-        // Row 1, slot 4: Target item info
+        // Row 1: Target item info
         ItemStack display = targetItem.clone();
         var displayMeta = display.getItemMeta();
         if (displayMeta != null) {
@@ -66,49 +52,39 @@ public class SmithingEnchantGUI {
                     .decoration(TextDecoration.ITALIC, false));
             lore.add(Component.text("Essence: " + capitalize(essenceType), NamedTextColor.GRAY)
                     .decoration(TextDecoration.ITALIC, false));
-            lore.add(Component.text("Catalyst: " + formatMaterial(catalystMat), NamedTextColor.GRAY)
+            lore.add(Component.text("Tier Gem: " + formatMaterial(catalystMat), NamedTextColor.GRAY)
                     .decoration(TextDecoration.ITALIC, false));
             displayMeta.lore(lore);
             display.setItemMeta(displayMeta);
         }
-        inv.setItem(4, display);
+        menuItems.stamp(display, "noop", "");
+        inv.setItem(SlotLayout.DISPLAY_ITEM, display);
 
-        // Row 2: Enchantment options (slots 9–17, max 9)
+        // Row 2: Enchantment options
         var codex = plugin.getCodexManager().getCodex(player);
         int catalystMaxLevel = getCatalystMaxLevel(catalystMat);
 
-        for (int i = 0; i < Math.min(available.size(), 9); i++) {
+        for (int i = 0; i < Math.min(available.size(), SlotLayout.OPTION_SLOTS.length); i++) {
             EnchantmentData data = available.get(i);
             int level = Math.min(codex.getKnownLevel(data.key()), catalystMaxLevel);
             int essenceCost = level * plugin.getConfigManager().getEssencePerLevel();
 
-            ItemStack icon = new ItemStack(Material.ENCHANTED_BOOK);
-            var meta = icon.getItemMeta();
-            meta.displayName(Component.text(
-                    data.displayName() + " " + CodexCommand.toRoman(level),
-                    NamedTextColor.AQUA).decoration(TextDecoration.ITALIC, false));
+            ItemStack icon = menuItems.action(Material.ENCHANTED_BOOK,
+                    Component.text(data.displayName() + " " + CodexCommand.toRoman(level),
+                            NamedTextColor.AQUA).decoration(TextDecoration.ITALIC, false),
+                    List.of(
+                            "Essence cost: " + essenceCost + "x " + capitalize(essenceType),
+                            "Applies to: " + data.applicableItems(),
+                            "",
+                            "Click to apply"
+                    ),
+                    "apply", data.key());
 
-            meta.lore(List.of(
-                    Component.text("Essence cost: " + essenceCost + "x " + capitalize(essenceType),
-                            NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false),
-                    Component.text("Applies to: " + data.applicableItems(),
-                            NamedTextColor.DARK_GRAY).decoration(TextDecoration.ITALIC, false),
-                    Component.empty(),
-                    Component.text("Click to apply", NamedTextColor.GREEN)
-                            .decoration(TextDecoration.ITALIC, false)
-            ));
-
-            icon.setItemMeta(meta);
-            inv.setItem(9 + i, icon);
+            inv.setItem(SlotLayout.OPTION_SLOTS[i], icon);
         }
 
-        // Row 3, slot 22: Cancel
-        ItemStack cancel = new ItemStack(Material.BARRIER);
-        var cancelMeta = cancel.getItemMeta();
-        cancelMeta.displayName(Component.text("Cancel", NamedTextColor.RED)
-                .decoration(TextDecoration.ITALIC, false));
-        cancel.setItemMeta(cancelMeta);
-        inv.setItem(22, cancel);
+        // Row 3: Cancel
+        inv.setItem(SlotLayout.CANCEL, menuItems.cancelButton());
 
         return inv;
     }

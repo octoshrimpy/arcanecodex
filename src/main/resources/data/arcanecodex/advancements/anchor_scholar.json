@@ -1,0 +1,15 @@
+{
+  "parent": "arcanecodex:root",
+  "display": {
+    "icon": { "id": "minecraft:name_tag" },
+    "title": { "text": "Anchor Scholar" },
+    "description": { "text": "Open the Anchor Reference." },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "requirement": { "trigger": "minecraft:impossible" }
+  }
+}

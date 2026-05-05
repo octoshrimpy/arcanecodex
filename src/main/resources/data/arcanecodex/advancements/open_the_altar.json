@@ -1,0 +1,15 @@
+{
+  "parent": "arcanecodex:root",
+  "display": {
+    "icon": { "id": "minecraft:lectern" },
+    "title": { "text": "Open the Altar" },
+    "description": { "text": "Open the Knowledge Altar for the first time." },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "requirement": { "trigger": "minecraft:impossible" }
+  }
+}

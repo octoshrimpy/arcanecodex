@@ -1,0 +1,15 @@
+{
+  "parent": "arcanecodex:material_alchemy",
+  "display": {
+    "icon": { "id": "minecraft:netherite_ingot" },
+    "title": { "text": "Tempered in Hellfire" },
+    "description": { "text": "Transmute an item to Netherite." },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "requirement": { "trigger": "minecraft:impossible" }
+  }
+}
