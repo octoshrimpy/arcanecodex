@@ -11,6 +11,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public final class MenuItems {
@@ -103,8 +104,8 @@ public final class MenuItems {
 
     public ItemStack statusItem(String message) {
         return action(Material.PAPER,
-                Component.text(message, NamedTextColor.YELLOW).decoration(TextDecoration.ITALIC, false),
-                List.of(), "noop", "");
+                Component.text("Status", NamedTextColor.YELLOW).decoration(TextDecoration.ITALIC, false),
+                wrapLore(message, 34), "noop", "");
     }
 
     public ItemStack pageButton(String label, boolean forward) {
@@ -133,5 +134,25 @@ public final class MenuItems {
         meta.getPersistentDataContainer().set(idKey, PersistentDataType.STRING, id == null ? "" : id);
         meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
         return meta;
+    }
+
+    private List<String> wrapLore(String text, int maxLineLength) {
+        if (text == null || text.isBlank()) return List.of();
+        List<String> lines = new ArrayList<>();
+        StringBuilder line = new StringBuilder();
+        for (String word : text.split("\\s+")) {
+            if (line.isEmpty()) {
+                line.append(word);
+                continue;
+            }
+            if (line.length() + 1 + word.length() > maxLineLength) {
+                lines.add(line.toString());
+                line = new StringBuilder(word);
+            } else {
+                line.append(' ').append(word);
+            }
+        }
+        if (!line.isEmpty()) lines.add(line.toString());
+        return lines;
     }
 }

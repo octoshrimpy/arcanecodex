@@ -74,8 +74,10 @@ public final class TeleportManager {
             if (beforeTeleport != null && !beforeTeleport.getAsBoolean()) {
                 return;
             }
+            Location departure = player.getLocation().clone();
+            playTeleportSound(departure);
             player.teleport(destination);
-            player.playSound(player.getLocation(), Sound.ENTITY_ENDERMAN_TELEPORT, 1.0f, 1.0f);
+            playTeleportSound(player.getLocation());
             spawnArrivalParticles(player.getLocation());
             player.sendActionBar(Component.text("Teleported", NamedTextColor.GREEN));
             plugin.getApiImpl().fireTeleportPerformed(player, destination);
@@ -85,11 +87,13 @@ public final class TeleportManager {
 
     public void instant(Player player, Location destination, Runnable onComplete) {
         if (destination == null || destination.getWorld() == null || !isSafe(destination)) {
-            player.sendMessage(Component.text("No safe teleport destination is available.", NamedTextColor.RED));
+            player.sendActionBar(Component.text("No safe teleport destination is available.", NamedTextColor.RED));
             return;
         }
+        Location departure = player.getLocation().clone();
+        playTeleportSound(departure);
         player.teleport(destination);
-        player.playSound(player.getLocation(), Sound.ENTITY_ENDERMAN_TELEPORT, 1.0f, 1.0f);
+        playTeleportSound(player.getLocation());
         spawnArrivalParticles(player.getLocation());
         if (onComplete != null) onComplete.run();
         plugin.getApiImpl().fireTeleportPerformed(player, destination);
@@ -100,7 +104,10 @@ public final class TeleportManager {
         if (channel != null) {
             channel.progressTask().cancel();
             channel.completionTask().cancel();
-            if (notify) player.sendActionBar(Component.text("Teleport cancelled", NamedTextColor.YELLOW));
+            if (notify) {
+                player.sendActionBar(Component.text("Teleport cancelled", NamedTextColor.YELLOW));
+                player.sendMessage(Component.text("Teleport cancelled", NamedTextColor.YELLOW));
+            }
         }
     }
 
@@ -126,6 +133,11 @@ public final class TeleportManager {
                 30, 0.55, 0.55, 0.55, 0.02);
         location.getWorld().spawnParticle(Particle.PORTAL, location.clone().add(0, 0.8, 0),
                 45, 0.6, 0.8, 0.6, 0.08);
+    }
+
+    private void playTeleportSound(Location location) {
+        if (location.getWorld() == null) return;
+        location.getWorld().playSound(location, Sound.ENTITY_ENDERMAN_TELEPORT, 1.0f, 1.0f);
     }
 
     private boolean isSafe(Location location) {

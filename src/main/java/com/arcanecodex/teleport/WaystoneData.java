@@ -4,9 +4,10 @@ import org.bukkit.Location;
 
 import java.util.UUID;
 
-public record WaystoneData(Location location, UUID owner, boolean isPublic) {
+public record WaystoneData(Location location, UUID owner, boolean isPublic, String displayName) {
     public WaystoneData {
         location = location == null ? null : location.clone();
+        displayName = displayName == null || displayName.isBlank() ? null : displayName;
     }
 
     @Override

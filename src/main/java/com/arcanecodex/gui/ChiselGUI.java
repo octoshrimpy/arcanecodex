@@ -77,8 +77,9 @@ public class ChiselGUI {
                     Component.text(formatEnchantmentName(enchant) + " " + CodexCommand.toRoman(level),
                             NamedTextColor.AQUA).decoration(TextDecoration.ITALIC, false),
                     List.of(returnsBook
-                            ? "Click to extract to Enchanted Book"
-                            : "Click to remove (enchantment destroyed)"),
+                            ? "Consumes the writable book on the Lectern"
+                            : "Click to remove (enchantment destroyed)",
+                            "Removes " + level + " durability from Chisel"),
                     "extract", String.valueOf(index));
 
             inv.setItem(SlotLayout.OPTION_SLOTS[index], icon);

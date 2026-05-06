@@ -27,12 +27,8 @@ permissions:
     default: true
     children:
       arcanecodex.teleport.waystone: true
-      arcanecodex.teleport.rift: true
   arcanecodex.teleport.waystone:
     description: Use Waystone travel
-    default: true
-  arcanecodex.teleport.rift:
-    description: Use Coordinate Rift and unstable teleport items
     default: true
   arcanecodex.admin:
     description: All admin commands
@@ -50,7 +46,7 @@ permissions:
     description: Give templates, essence, and custom items to players
     default: op
   arcanecodex.admin.learn:
-    description: Force-grant enchantment knowledge to a player
+    description: Force-grant or remove enchantment knowledge for a player
     default: op
   arcanecodex.admin.resetcodex:
     description: Reset a player's Codex knowledge

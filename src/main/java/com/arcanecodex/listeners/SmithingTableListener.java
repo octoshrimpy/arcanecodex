@@ -107,7 +107,10 @@ public class SmithingTableListener implements Listener {
 
     private void handleEnchantingPreview(PrepareSmithingEvent event, Player player,
                                           ItemStack essence, ItemStack targetItem, ItemStack catalyst) {
-        if (!player.hasPermission("arcanecodex.use")) return;
+        if (!player.hasPermission("arcanecodex.use")) {
+            player.sendActionBar(Component.text("You lack the knowledge to enchant here", NamedTextColor.RED));
+            return;
+        }
 
         String essenceType = plugin.getEssenceDust().getEssenceType(essence);
         if (essenceType == null) return;
@@ -145,7 +148,10 @@ public class SmithingTableListener implements Listener {
 
     private void handleTemplatePreview(PrepareSmithingEvent event, Player player,
                                         ItemStack template, ItemStack targetItem, ItemStack catalyst) {
-        if (!player.hasPermission("arcanecodex.use")) return;
+        if (!player.hasPermission("arcanecodex.use")) {
+            player.sendActionBar(Component.text("You lack the knowledge to enchant here", NamedTextColor.RED));
+            return;
+        }
 
         TemplateItem templateManager = plugin.getTemplateItem();
         String enchantKey = templateManager.getTemplateEnchantment(template);
@@ -293,14 +299,14 @@ public class SmithingTableListener implements Listener {
 
         int targetSlot = findItem(player, targetItem);
         if (targetSlot < 0) {
-            player.sendMessage(Component.text("Item not found in inventory.", NamedTextColor.RED));
+            player.sendActionBar(Component.text("Item not found in inventory.", NamedTextColor.RED));
             player.closeInventory();
             return;
         }
 
         int essenceAvailable = countMaterial(player, Material.GLOWSTONE_DUST, essenceType);
         if (essenceAvailable < essenceCost) {
-            player.sendMessage(Component.text(
+            player.sendActionBar(Component.text(
                     "Not enough " + essenceType + " essence. Need " + essenceCost + ", have " + essenceAvailable + ".",
                     NamedTextColor.RED));
             player.closeInventory();
@@ -308,15 +314,15 @@ public class SmithingTableListener implements Listener {
         }
 
         if (!hasMaterial(player, catalystMat, 1)) {
-            player.sendMessage(Component.text(
-                    "Missing Tier Gem: " + catalystMat.name().toLowerCase().replace("_", " ") + ".",
+            player.sendActionBar(Component.text(
+                    "Missing Tier Gem: " + catalystFriendlyName(catalystMat) + ".",
                     NamedTextColor.RED));
             player.closeInventory();
             return;
         }
 
         if (enderCost > 0 && countMaterial(player, Material.GLOWSTONE_DUST, "ender") < enderCost) {
-            player.sendMessage(Component.text(
+            player.sendActionBar(Component.text(
                     "Mending II requires " + enderCost + " Ender Essence.", NamedTextColor.RED));
             player.closeInventory();
             return;
@@ -325,7 +331,7 @@ public class SmithingTableListener implements Listener {
         ItemStack enchantedItem = player.getInventory().getItem(targetSlot).clone();
         Enchantment enchant = Enchantment.getByKey(org.bukkit.NamespacedKey.minecraft(selected.key()));
         if (enchant == null) {
-            player.sendMessage(Component.text("Unknown enchantment: " + selected.key(), NamedTextColor.RED));
+            player.sendActionBar(Component.text("Unknown enchantment: " + selected.key(), NamedTextColor.RED));
             player.closeInventory();
             return;
         }
@@ -339,7 +345,7 @@ public class SmithingTableListener implements Listener {
         plugin.getApiImpl().fireEnchantmentApplied(player, selected.key(), level, enchantedItem);
         plugin.getCodexManager().saveCodex(player);
 
-        player.sendMessage(Component.text(
+        player.sendActionBar(Component.text(
                 "Applied: " + selected.displayName() + " " +
                         com.arcanecodex.commands.CodexCommand.toRoman(level) + "!",
                 NamedTextColor.GREEN));
@@ -483,6 +489,18 @@ public class SmithingTableListener implements Listener {
     }
 
     // ─── State Record ───
+
+    private String catalystFriendlyName(Material material) {
+        return switch (material) {
+            case LAPIS_LAZULI   -> "Lapis Lazuli";
+            case LAPIS_BLOCK    -> "Lapis Block";
+            case AMETHYST_BLOCK -> "Amethyst Block";
+            case EMERALD_BLOCK  -> "Emerald Block";
+            case DIAMOND_BLOCK  -> "Diamond Block";
+            case NETHER_STAR    -> "Nether Star";
+            default             -> material.name().toLowerCase().replace("_", " ");
+        };
+    }
 
     private record SmithingState(String essenceType, Material catalystMat, ItemStack targetItem) {}
 }

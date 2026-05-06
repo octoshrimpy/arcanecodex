@@ -31,6 +31,8 @@ public class TemplateItem {
     private final ArcaneCodex plugin;
     private final NamespacedKey templateEnchantKey;
     private final NamespacedKey templateLevelKey;
+    private static final Component ARCANE_CODEX_FOOTER = Component.text("Arcane Codex", NamedTextColor.DARK_GRAY)
+            .decoration(TextDecoration.ITALIC, false);
 
     /** Maps each essence school to a thematically appropriate armor trim template. */
     private static final Map<String, Material> SCHOOL_TRIMS = Map.of(
@@ -95,7 +97,8 @@ public class TemplateItem {
                         .decoration(TextDecoration.ITALIC, false),
                 Component.empty(),
                 Component.text("Can be duplicated before use.", NamedTextColor.DARK_GRAY)
-                        .decoration(TextDecoration.ITALIC, false)
+                        .decoration(TextDecoration.ITALIC, false),
+                ARCANE_CODEX_FOOTER
         ));
 
         // Enchantment glow to make it look special

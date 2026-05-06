@@ -19,6 +19,7 @@ import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.BundleMeta;
+import org.bukkit.inventory.meta.Damageable;
 import org.bukkit.persistence.PersistentDataType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -40,19 +41,43 @@ import java.util.stream.Collectors;
  *   /codex give <player> * [amount]                           — Give every give-command item
  *   /codex give <player> template <enchant|*> <level|*> [amount] — Give template items
  *   /codex give <player> essence <type|*> [amount]             — Give essence dust
- *   /codex learn <player> <enchantment> <level>               — Force-learn enchantment
+ *   /codex learn <player> <enchantment|*> <level|*>           — Force-learn enchantment
+ *   /codex unlearn <player> <enchantment|*>                   — Force-unlearn enchantment
  *   /codex reset <player>                                     — Reset player's codex
  *   /codex inspect <player>                                   — View player's known enchantments
  */
 public class CodexCommand implements CommandExecutor, TabCompleter {
 
     private final ArcaneCodex plugin;
+    private static final Component ARCANE_CODEX_FOOTER = Component.text("Arcane Codex", NamedTextColor.DARK_GRAY)
+            .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false);
+    private static final List<HelpTerm> HELP_ITEM_TERMS = List.of(
+            new HelpTerm("Waxed Wayfinder Page", NamedTextColor.LIGHT_PURPLE),
+            new HelpTerm("Nether-Star Tier Gems", NamedTextColor.BLUE),
+            new HelpTerm("Downgrade Templates", NamedTextColor.LIGHT_PURPLE),
+            new HelpTerm("Upgrade Templates", NamedTextColor.LIGHT_PURPLE),
+            new HelpTerm("Enchantment Chisel", NamedTextColor.LIGHT_PURPLE),
+            new HelpTerm("Enchanter's Codex", NamedTextColor.DARK_PURPLE),
+            new HelpTerm("Knowledge Altar", NamedTextColor.GOLD),
+            new HelpTerm("Wayfinder Tome", NamedTextColor.GREEN),
+            new HelpTerm("Wayfinder Page", NamedTextColor.LIGHT_PURPLE),
+            new HelpTerm("Recall Crystal", NamedTextColor.AQUA),
+            new HelpTerm("Essence Dust", NamedTextColor.YELLOW),
+            new HelpTerm("Tier Gems", NamedTextColor.BLUE),
+            new HelpTerm("Spell Page", NamedTextColor.LIGHT_PURPLE),
+            new HelpTerm("Warpstone", NamedTextColor.AQUA),
+            new HelpTerm("Waystone", NamedTextColor.AQUA),
+            new HelpTerm("Catalyst", NamedTextColor.GOLD),
+            new HelpTerm("templates", NamedTextColor.LIGHT_PURPLE),
+            new HelpTerm("essence", NamedTextColor.YELLOW),
+            new HelpTerm("Codex", NamedTextColor.DARK_PURPLE)
+    );
     private static final List<String> ARCANE_ITEM_IDS = List.of(
             ArcaneItems.AMETHYST_DUST, ArcaneItems.FERMENTED_PEARL, ArcaneItems.CATALYST,
             ArcaneItems.SOUL_CATALYST, ArcaneItems.SPELL_PAGE, ArcaneItems.RECALL_CRYSTAL,
             ArcaneItems.WAYFINDER_TOME, ArcaneItems.WAYFINDER_PAGE, ArcaneItems.WAXED_WAYFINDER_PAGE, ArcaneItems.WARPSTONE,
-            ArcaneItems.WAYSTONE, ArcaneItems.ENDER_LINK, ArcaneItems.SOUL_LINK,
-            ArcaneItems.DEATHS_REACH, ArcaneItems.COORDINATE_RIFT, ArcaneItems.UNSTABLE_RIFT_PEARL
+            ArcaneItems.WAYSTONE, ArcaneItems.SOUL_LINK,
+            ArcaneItems.DEATHS_REACH, ArcaneItems.UNSTABLE_RIFT_PEARL
     );
 
     public CodexCommand(ArcaneCodex plugin) {
@@ -92,9 +117,9 @@ public class CodexCommand implements CommandExecutor, TabCompleter {
             }
             case "give" -> handleGive(sender, args);
             case "anchors" -> handleAnchors(sender);
-            case "rift" -> handleRift(sender, args);
             case "tome" -> handleTome(sender, args);
             case "learn" -> handleLearn(sender, args);
+            case "unlearn" -> handleUnlearn(sender, args);
             case "reset" -> handleReset(sender, args);
             case "inspect" -> handleInspect(sender, args);
             case "kit" -> handleKit(sender);
@@ -296,54 +321,6 @@ public class CodexCommand implements CommandExecutor, TabCompleter {
         return true;
     }
 
-    private boolean handleRift(CommandSender sender, String[] args) {
-        if (!(sender instanceof Player player)) {
-            sender.sendMessage(Component.text("Only players can use Coordinate Rifts.", NamedTextColor.RED));
-            return true;
-        }
-        if (args.length < 3) {
-            player.sendActionBar(Component.text("/codex rift <x> <z>", NamedTextColor.RED));
-            return true;
-        }
-        if (!plugin.getArcaneItems().is(player.getInventory().getItemInMainHand(), ArcaneItems.COORDINATE_RIFT)) {
-            player.sendActionBar(Component.text("Hold a Coordinate Rift", NamedTextColor.RED));
-            return true;
-        }
-        Integer x = parseCoordinate(args[1], sender);
-        Integer z = parseCoordinate(args[2], sender);
-        if (x == null || z == null) return true;
-        if (!plugin.getTeleportManager().cooldowns().isReady(player, "coord_rift")) {
-            player.sendActionBar(Component.text("Coordinate Rift is cooling down", NamedTextColor.YELLOW));
-            return true;
-        }
-        int y = player.getWorld().getHighestBlockYAt(x, z) + 1;
-        org.bukkit.Location destination = new org.bukkit.Location(player.getWorld(), x + 0.5, y, z + 0.5);
-        int blocks = (int) Math.ceil(player.getLocation().distance(destination) / 1000.0);
-        int cost = plugin.getConfigManager().getCoordinateRiftBaseCost()
-                + blocks * plugin.getConfigManager().getCoordinateRiftPer1000BlocksCost();
-        if (countArcaneItem(player, ArcaneItems.CATALYST) < cost) {
-            player.sendActionBar(Component.text("Requires " + cost + " Catalyst", NamedTextColor.RED));
-            return true;
-        }
-        int seconds = plugin.getConfigManager().getTeleportChannelSeconds("coord_rift", 15);
-        plugin.getTeleportManager().channel(player, destination, seconds, () -> {
-            if (!plugin.getArcaneItems().is(player.getInventory().getItemInMainHand(), ArcaneItems.COORDINATE_RIFT)) {
-                player.sendActionBar(Component.text("Hold the Rift until channel completes", NamedTextColor.RED));
-                return false;
-            }
-            if (!consumeArcaneItem(player, ArcaneItems.CATALYST, cost)) {
-                player.sendActionBar(Component.text("Catalyst missing", NamedTextColor.RED));
-                return false;
-            }
-            consumeHeldArcaneItem(player, ArcaneItems.COORDINATE_RIFT, 1);
-            plugin.getTeleportManager().cooldowns().set(player, "coord_rift",
-                    plugin.getConfigManager().getCoordinateRiftCooldownMinutes() * 60_000L);
-            plugin.getAdvancementManager().grant(player, "rift_traveler");
-            return true;
-        });
-        return true;
-    }
-
     private boolean handleTome(CommandSender sender, String[] args) {
         if (!(sender instanceof Player player)) {
             sender.sendMessage(Component.text("Only players can use Wayfinder Tomes.", NamedTextColor.RED));
@@ -424,10 +401,10 @@ public class CodexCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
-        // /codex learn <player> <enchantment> <level>
+        // /codex learn <player> <enchantment|*> <level|*>
         if (args.length < 4) {
             sender.sendMessage(Component.text(
-                    "Usage: /codex learn <player> <enchantment> <level>", NamedTextColor.RED));
+                    "Usage: /codex learn <player> <enchantment|*> <level|*>", NamedTextColor.RED));
             return true;
         }
 
@@ -438,9 +415,24 @@ public class CodexCommand implements CommandExecutor, TabCompleter {
         }
 
         String enchantment = args[2].toLowerCase();
-        int level = parseInt(args[3], sender);
-        if (level <= 0) return true;
+        String levelArg = args[3].toLowerCase();
+        if ("*".equals(enchantment)) {
+            int count = learnAll(target, levelArg, sender);
+            if (count >= 0) {
+                sender.sendMessage(Component.text(
+                        target.getName() + " learned " + count + " enchantments.", NamedTextColor.GREEN));
+            }
+            return true;
+        }
 
+        EnchantmentData data = plugin.getEnchantmentRegistry().getEnchantment(enchantment);
+        if (data == null) {
+            sender.sendMessage(Component.text("Unknown enchantment: " + enchantment, NamedTextColor.RED));
+            return true;
+        }
+        int level = "*".equals(levelArg) ? data.maxLevel() : parseInt(levelArg, sender);
+        if (level <= 0) return true;
+        level = Math.min(level, data.maxLevel());
         boolean granted = plugin.getApiImpl().fireEnchantmentLearned(
                 target, enchantment, level,
                 com.arcanecodex.api.events.EnchantmentLearnedEvent.LearnSource.ADMIN_COMMAND);
@@ -450,6 +442,63 @@ public class CodexCommand implements CommandExecutor, TabCompleter {
         }
         sender.sendMessage(Component.text(
                 target.getName() + " now knows " + enchantment + " " + level, NamedTextColor.GREEN));
+        return true;
+    }
+
+    private int learnAll(Player target, String levelArg, CommandSender sender) {
+        int count = 0;
+        for (EnchantmentData data : plugin.getEnchantmentRegistry().getAllEnchantments()) {
+            int level = "*".equals(levelArg) ? data.maxLevel() : parseInt(levelArg, sender);
+            if (level <= 0) return -1;
+            level = Math.min(level, data.maxLevel());
+            boolean granted = plugin.getApiImpl().fireEnchantmentLearned(
+                    target, data.key(), level,
+                    com.arcanecodex.api.events.EnchantmentLearnedEvent.LearnSource.ADMIN_COMMAND);
+            if (granted) count++;
+        }
+        return count;
+    }
+
+    private boolean handleUnlearn(CommandSender sender, String[] args) {
+        if (!sender.hasPermission("arcanecodex.admin.learn")) {
+            sender.sendMessage(Component.text("No permission.", NamedTextColor.RED));
+            return true;
+        }
+
+        if (args.length < 3) {
+            sender.sendMessage(Component.text("Usage: /codex unlearn <player> <enchantment|*>", NamedTextColor.RED));
+            return true;
+        }
+
+        Player target = Bukkit.getPlayer(args[1]);
+        if (target == null) {
+            sender.sendMessage(Component.text("Player not found: " + args[1], NamedTextColor.RED));
+            return true;
+        }
+
+        PlayerCodex codex = plugin.getCodexManager().getCodex(target);
+        String enchantment = args[2].toLowerCase();
+        if ("*".equals(enchantment)) {
+            int count = codex.getKnownCount();
+            codex.clear();
+            plugin.getCodexManager().saveCodex(target);
+            sender.sendMessage(Component.text(target.getName() + " unlearned " + count + " enchantments.",
+                    NamedTextColor.GREEN));
+            return true;
+        }
+
+        if (plugin.getEnchantmentRegistry().getEnchantment(enchantment) == null) {
+            sender.sendMessage(Component.text("Unknown enchantment: " + enchantment, NamedTextColor.RED));
+            return true;
+        }
+        if (codex.unlearnEnchantment(enchantment)) {
+            plugin.getCodexManager().saveCodex(target);
+            sender.sendMessage(Component.text(target.getName() + " unlearned " + enchantment + ".",
+                    NamedTextColor.GREEN));
+        } else {
+            sender.sendMessage(Component.text(target.getName() + " did not know " + enchantment + ".",
+                    NamedTextColor.YELLOW));
+        }
         return true;
     }
 
@@ -551,6 +600,7 @@ public class CodexCommand implements CommandExecutor, TabCompleter {
             var meta = codex.getItemMeta();
             meta.displayName(Component.text("Enchanter's Codex", net.kyori.adventure.text.format.NamedTextColor.DARK_PURPLE)
                     .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false));
+            meta.lore(List.of(ARCANE_CODEX_FOOTER));
             meta.getPersistentDataContainer().set(plugin.key("codex"), PersistentDataType.BOOLEAN, true);
             codex.setItemMeta(meta);
             inv.addItem(codex);
@@ -563,7 +613,18 @@ public class CodexCommand implements CommandExecutor, TabCompleter {
             var meta = chisel.getItemMeta();
             meta.displayName(Component.text("Enchantment Chisel", NamedTextColor.AQUA)
                     .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false));
+            meta.lore(List.of(
+                    Component.text("Right-click a Lectern with an enchanted off-hand item", NamedTextColor.GRAY)
+                            .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false),
+                    Component.text("Consumes a writable book when extracting", NamedTextColor.GRAY)
+                            .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false),
+                    ARCANE_CODEX_FOOTER
+            ));
             meta.getPersistentDataContainer().set(plugin.key("chisel"), PersistentDataType.BYTE, (byte) 1);
+            if (meta instanceof Damageable damageable) {
+                damageable.setMaxDamage(plugin.getConfigManager().getChiselDurability());
+                damageable.setDamage(0);
+            }
             chisel.setItemMeta(meta);
             inv.addItem(chisel);
             count++;
@@ -584,6 +645,7 @@ public class CodexCommand implements CommandExecutor, TabCompleter {
             var meta = fragment.getItemMeta();
             meta.displayName(Component.text("Nether-Star Tier Gem", NamedTextColor.YELLOW)
                     .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false));
+            meta.lore(List.of(ARCANE_CODEX_FOOTER));
             meta.setEnchantmentGlintOverride(true);
             meta.getPersistentDataContainer().set(plugin.key("nether_star_fragment"), PersistentDataType.BOOLEAN, true);
             fragment.setItemMeta(meta);
@@ -603,7 +665,7 @@ public class CodexCommand implements CommandExecutor, TabCompleter {
                 ArcaneItems.SOUL_CATALYST, ArcaneItems.SPELL_PAGE, ArcaneItems.RECALL_CRYSTAL,
                 ArcaneItems.WAYFINDER_TOME, ArcaneItems.WAYFINDER_PAGE, ArcaneItems.WAXED_WAYFINDER_PAGE, ArcaneItems.WARPSTONE,
                 ArcaneItems.WAYSTONE, ArcaneItems.ENDER_LINK, ArcaneItems.SOUL_LINK,
-                ArcaneItems.DEATHS_REACH, ArcaneItems.COORDINATE_RIFT, ArcaneItems.UNSTABLE_RIFT_PEARL)) {
+                ArcaneItems.DEATHS_REACH, ArcaneItems.UNSTABLE_RIFT_PEARL)) {
             ItemStack item = plugin.getArcaneItems().create(id);
             if (item != null) {
                 if (item.getMaxStackSize() > 1) {
@@ -651,6 +713,7 @@ public class CodexCommand implements CommandExecutor, TabCompleter {
         BundleMeta meta = (BundleMeta) bundle.getItemMeta();
         meta.displayName(Component.text("ArcaneCodex Kit Bundle", NamedTextColor.GOLD)
                 .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false));
+        meta.lore(List.of(ARCANE_CODEX_FOOTER));
         for (ItemStack item : contents) {
             meta.addItem(item.clone());
         }
@@ -666,75 +729,79 @@ public class CodexCommand implements CommandExecutor, TabCompleter {
     }
 
     private boolean handleHelp(CommandSender sender, String[] args) {
-        List<List<Component>> pages = helpPages(sender.hasPermission("arcanecodex.admin"));
+        List<HelpPage> pages = helpPages(sender.hasPermission("arcanecodex.admin"));
         int page = 1;
         if (args.length >= 2) {
-            page = parseInt(args[1], sender);
-            if (page <= 0) return true;
+            page = helpPageNumber(args[1], pages);
+            if (page <= 0) {
+                sender.sendMessage(Component.text("Unknown help page: " + args[1], NamedTextColor.RED));
+                return true;
+            }
         }
         page = Math.max(1, Math.min(page, pages.size()));
+        HelpPage selected = pages.get(page - 1);
 
-        sender.sendMessage(Component.text("─── ArcaneCodex Tutorial " + page + "/" + pages.size() + " ───",
+        sender.sendMessage(Component.text("─── ArcaneCodex Tutorial " + page + "/" + pages.size() + ": " + selected.title() + " ───",
                 NamedTextColor.GOLD).decoration(TextDecoration.BOLD, true));
-        for (Component line : pages.get(page - 1)) {
+        for (Component line : selected.lines()) {
             sender.sendMessage(line);
         }
         sender.sendMessage(helpNav(page, pages.size()));
         return true;
     }
 
-    private List<List<Component>> helpPages(boolean includeAdmin) {
-        List<List<Component>> pages = new ArrayList<>();
-        pages.add(List.of(
+    private List<HelpPage> helpPages(boolean includeAdmin) {
+        List<HelpPage> pages = new ArrayList<>();
+        pages.add(helpPage("Start Here",
                 helpTitle("Start Here"),
                 helpLine("/codex", "Open your Enchanter's Codex."),
                 helpText("The Codex tracks enchantment knowledge. Unknown entries appear as runes until discovered."),
                 helpLine("/codex anchors", "Open the anchor reference for ritual grammar."),
                 helpText("Core loop: find templates, study them, gather essence, then apply known magic at a Smithing Table.")
         ));
-        pages.add(List.of(
+        pages.add(helpPage("Knowledge",
                 helpTitle("Knowledge"),
                 helpText("Templates come from structure loot, admin give commands, and plugin systems."),
                 helpText("Study templates at a Knowledge Altar to add enchantments to your Codex."),
                 helpText("Known entries show levels, item types, hints, and conflicts. Unknown conflicts stay hidden as runes."),
                 helpText("Duplicate templates and enchanted gear can be converted into essence through plugin workflows.")
         ));
-        pages.add(List.of(
+        pages.add(helpPage("Enchanting",
                 helpTitle("Enchanting"),
                 helpText("Use the Smithing Table flow to apply known enchantments with essence and tier materials."),
                 helpText("Protection-style enchantments use a shared protection budget instead of stacking freely."),
                 helpText("Some enchantments can be derived by blending schools at the Knowledge Altar."),
-                helpText("The Enchantment Chisel helps move, split, or work with enchantment templates depending on the UI.")
+                helpText("Use an Enchantment Chisel on a Lectern with a writable book and an enchanted off-hand item to extract.")
         ));
-        pages.add(List.of(
+        pages.add(helpPage("Transmutation",
                 helpTitle("Transmutation"),
                 helpText("Upgrade and Downgrade Templates change gear materials through the Smithing Table."),
                 helpText("Material traits can affect behavior, repair cost, and enchanting workflows."),
                 helpText("Tier gems gate stronger enchantment levels. Nether-Star Tier Gems come from Nether Stars."),
                 helpText("Use /codex kit as an admin to spawn a test bundle of the major materials.")
         ));
-        pages.add(List.of(
+        pages.add(helpPage("Waystones",
                 helpTitle("Waystones"),
                 helpText("Place a Waystone, then right-click it to discover it."),
                 helpText("Right-click a discovered Waystone to open the travel menu. Your current Waystone is marked and cannot be selected."),
                 helpText("Recall Crystal returns to your last discovered Waystone after channeling."),
-                helpText("Warpstone lets you choose any discovered Waystone. Coordinate Rift uses /codex rift <x> <z>.")
+                helpText("Warpstone lets you choose any discovered Waystone.")
         ));
-        pages.add(List.of(
+        pages.add(helpPage("Pages And Tomes",
                 helpTitle("Pages And Tomes"),
                 helpText("Shift-right-click a Waystone with a Wayfinder Page to bind it. Bound pages glint."),
                 helpText("Right-click a bound page to channel to its destination. Plain pages burn after use."),
                 helpText("Craft a bound page with Honeycomb to make a Waxed Wayfinder Page with 3 charges."),
                 helpText("Put a Wayfinder Tome on a Lectern. Right-click the Lectern with a bound page and String to stitch it in.")
         ));
-        pages.add(List.of(
+        pages.add(helpPage("Tome Travel",
                 helpTitle("Tome Travel"),
                 helpText("Store Catalyst in a Tome by right-clicking its Lectern with Catalyst."),
                 helpText("Right-click a held Tome to browse its index and route pages."),
                 helpText("Click Burn Page Teleport or Waxed Page Teleport inside the book to channel travel."),
                 helpText("Waxed Tome pages stay at 0 charges and show Unstitch Page so you can remove them.")
         ));
-        pages.add(List.of(
+        pages.add(helpPage("Signals",
                 helpTitle("Signals"),
                 helpText("Teleport channeling uses the action bar as a loading bar and spawns particles around you."),
                 helpText("Moving during channeling cancels the teleport."),
@@ -742,16 +809,36 @@ public class CodexCommand implements CommandExecutor, TabCompleter {
                 helpText("Most temporary feedback is sent through action bar text instead of chat.")
         ));
         if (includeAdmin) {
-            pages.add(List.of(
+            pages.add(helpPage("Admin",
                     helpTitle("Admin"),
                     helpLine("/codex give <player> * [amount]", "Give all give-command items; overflow drops at player feet."),
                     helpLine("/codex give <player> item|essence * [amount]", "Give all items or all essence types."),
                     helpLine("/codex give <player> template * <level|*> [amount]", "Give templates in bulk."),
-                    helpLine("/codex learn|reset|inspect", "Manage player Codex knowledge."),
+                    helpLine("/codex learn|unlearn|reset|inspect", "Manage player Codex knowledge."),
                     helpLine("/codex reload", "Reload plugin configuration.")
             ));
         }
         return pages;
+    }
+
+    private HelpPage helpPage(String title, Component... lines) {
+        return new HelpPage(title, helpSlug(title), List.of(lines));
+    }
+
+    private int helpPageNumber(String arg, List<HelpPage> pages) {
+        try {
+            return Integer.parseInt(arg);
+        } catch (NumberFormatException ignored) {
+            String slug = helpSlug(arg);
+            for (int i = 0; i < pages.size(); i++) {
+                if (pages.get(i).slug().equals(slug)) return i + 1;
+            }
+            return -1;
+        }
+    }
+
+    private String helpSlug(String title) {
+        return title.toLowerCase().replaceAll("[^a-z0-9]+", "-").replaceAll("(^-|-$)", "");
     }
 
     private Component helpNav(int page, int totalPages) {
@@ -781,13 +868,55 @@ public class CodexCommand implements CommandExecutor, TabCompleter {
     private Component helpLine(String command, String description) {
         return Component.text(command, NamedTextColor.AQUA)
                 .decoration(TextDecoration.ITALIC, false)
-                .append(Component.text(" - " + description, NamedTextColor.GRAY)
-                        .decoration(TextDecoration.ITALIC, false));
+                .append(helpRichText(" - " + description));
     }
 
     private Component helpText(String text) {
-        return Component.text(text, NamedTextColor.GRAY)
-                .decoration(TextDecoration.ITALIC, false);
+        return helpRichText(text);
+    }
+
+    private Component helpRichText(String text) {
+        Component out = Component.empty();
+        String lower = text.toLowerCase();
+        int index = 0;
+        while (index < text.length()) {
+            HelpTerm match = null;
+            for (HelpTerm term : HELP_ITEM_TERMS) {
+                if (lower.startsWith(term.text().toLowerCase(), index)) {
+                    match = term;
+                    break;
+                }
+            }
+            if (match == null) {
+                int next = nextHelpTermIndex(lower, index + 1);
+                out = out.append(Component.text(text.substring(index, next), NamedTextColor.GRAY)
+                        .decoration(TextDecoration.ITALIC, false));
+                index = next;
+            } else {
+                int end = index + match.text().length();
+                out = out.append(Component.text(text.substring(index, end), match.color())
+                        .decoration(TextDecoration.ITALIC, false));
+                index = end;
+            }
+        }
+        return out;
+    }
+
+    private int nextHelpTermIndex(String lower, int from) {
+        int next = lower.length();
+        for (HelpTerm term : HELP_ITEM_TERMS) {
+            int found = lower.indexOf(term.text().toLowerCase(), from);
+            if (found >= 0 && found < next) {
+                next = found;
+            }
+        }
+        return next;
+    }
+
+    private record HelpTerm(String text, NamedTextColor color) {
+    }
+
+    private record HelpPage(String title, String slug, List<Component> lines) {
     }
 
     @Override
@@ -796,21 +925,27 @@ public class CodexCommand implements CommandExecutor, TabCompleter {
         List<String> completions = new ArrayList<>();
 
         if (args.length == 1) {
-            completions.addAll(List.of("help", "anchors", "rift"));
+            completions.addAll(List.of("help", "anchors"));
             if (sender.hasPermission("arcanecodex.admin")) {
-                completions.addAll(List.of("reload", "give", "learn", "reset", "inspect", "kit"));
+                completions.addAll(List.of("reload", "give", "learn", "unlearn", "reset", "inspect", "kit"));
             }
         } else if (args.length == 2 && "help".equalsIgnoreCase(args[0])) {
-            int maxHelpPage = sender.hasPermission("arcanecodex.admin") ? 9 : 8;
-            for (int i = 1; i <= maxHelpPage; i++) {
+            List<HelpPage> helpPages = helpPages(sender.hasPermission("arcanecodex.admin"));
+            for (int i = 1; i <= helpPages.size(); i++) {
                 completions.add(String.valueOf(i));
             }
-        } else if (args.length == 2 && List.of("give", "learn", "reset", "inspect").contains(args[0].toLowerCase())) {
+            helpPages.forEach(page -> completions.add(page.slug()));
+        } else if (args.length == 2 && List.of("give", "learn", "unlearn", "reset", "inspect").contains(args[0].toLowerCase())) {
             // Player name completion
             return null; // Bukkit default player completion
         } else if (args.length == 3 && "give".equalsIgnoreCase(args[0])) {
             completions.addAll(List.of("*", "template", "essence", "item"));
         } else if (args.length == 3 && "learn".equalsIgnoreCase(args[0])) {
+            completions.add("*");
+            plugin.getEnchantmentRegistry().getAllEnchantments()
+                    .forEach(e -> completions.add(e.key()));
+        } else if (args.length == 3 && "unlearn".equalsIgnoreCase(args[0])) {
+            completions.add("*");
             plugin.getEnchantmentRegistry().getAllEnchantments()
                     .forEach(e -> completions.add(e.key()));
         } else if (args.length == 4 && "give".equalsIgnoreCase(args[0])) {
@@ -828,10 +963,15 @@ public class CodexCommand implements CommandExecutor, TabCompleter {
                 completions.addAll(List.of("1", "2", "4", "8", "16", "32", "64"));
             }
         } else if (args.length == 4 && "learn".equalsIgnoreCase(args[0])) {
-            EnchantmentData data = plugin.getEnchantmentRegistry().getEnchantment(args[2].toLowerCase());
-            if (data != null) {
-                for (int i = 1; i <= data.maxLevel(); i++) {
-                    completions.add(String.valueOf(i));
+            if ("*".equals(args[2])) {
+                completions.addAll(List.of("*", "1", "2", "3", "4", "5"));
+            } else {
+                EnchantmentData data = plugin.getEnchantmentRegistry().getEnchantment(args[2].toLowerCase());
+                if (data != null) {
+                    completions.add("*");
+                    for (int i = 1; i <= data.maxLevel(); i++) {
+                        completions.add(String.valueOf(i));
+                    }
                 }
             }
         } else if (args.length == 5 && "give".equalsIgnoreCase(args[0])) {
@@ -866,19 +1006,6 @@ public class CodexCommand implements CommandExecutor, TabCompleter {
         } catch (NumberFormatException e) {
             sender.sendMessage(Component.text("Invalid number: " + s, NamedTextColor.RED));
             return -1;
-        }
-    }
-
-    private Integer parseCoordinate(String s, CommandSender sender) {
-        try {
-            return Integer.parseInt(s);
-        } catch (NumberFormatException e) {
-            if (sender instanceof Player player) {
-                player.sendActionBar(Component.text("Invalid coordinate: " + s, NamedTextColor.RED));
-            } else {
-                sender.sendMessage(Component.text("Invalid coordinate: " + s, NamedTextColor.RED));
-            }
-            return null;
         }
     }
 

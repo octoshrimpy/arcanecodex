@@ -47,6 +47,15 @@ public class PlayerCodex {
     }
 
     /**
+     * Remove all knowledge for one enchantment.
+     *
+     * @return true if anything was removed
+     */
+    public boolean unlearnEnchantment(String enchantment) {
+        return knownEnchantments.remove(enchantment) != null;
+    }
+
+    /**
      * Check if the player knows a specific enchantment at or above a given level.
      */
     public boolean knows(String enchantment, int level) {

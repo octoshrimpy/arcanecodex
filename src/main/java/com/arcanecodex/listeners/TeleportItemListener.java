@@ -50,8 +50,12 @@ public final class TeleportItemListener implements Listener {
             }
             case ArcaneItems.UNSTABLE_RIFT_PEARL -> {
                 event.setCancelled(true);
-                if (!plugin.getTeleportManager().cooldowns().isReady(player, "unstable_rift")) {
-                    player.sendActionBar(Component.text("The rift is still unstable", NamedTextColor.YELLOW));
+                long riftRemaining = plugin.getTeleportManager().cooldowns().remainingMillis(player, "unstable_rift");
+                if (riftRemaining > 0) {
+                    long secs = (riftRemaining + 999) / 1000;
+                    long mins = secs / 60;
+                    String timeStr = mins > 0 ? mins + "m " + (secs % 60) + "s" : secs + "s";
+                    player.sendActionBar(Component.text("Rift unstable — " + timeStr, NamedTextColor.YELLOW));
                     return;
                 }
                 Location destination = randomSafeLocation(player);
@@ -65,7 +69,7 @@ public final class TeleportItemListener implements Listener {
                 event.setCancelled(true);
                 Location death = plugin.getSoulLinkManager().deathLocation(player);
                 if (death != null && !death.getWorld().equals(player.getWorld())
-                        && !plugin.getConfigManager().isCoordinateRiftCrossDimension()) {
+                        && !plugin.getConfigManager().isDeathReachCrossDimension()) {
                     player.sendActionBar(Component.text("Death's Reach cannot cross dimensions", NamedTextColor.RED));
                     return;
                 }
@@ -78,10 +82,6 @@ public final class TeleportItemListener implements Listener {
             case ArcaneItems.ENDER_LINK -> {
                 event.setCancelled(true);
                 player.sendActionBar(Component.text("Ender Link is not functional yet", NamedTextColor.YELLOW));
-            }
-            case ArcaneItems.COORDINATE_RIFT -> {
-                event.setCancelled(true);
-                player.sendActionBar(Component.text("/codex rift <x> <z>", NamedTextColor.AQUA));
             }
         }
     }

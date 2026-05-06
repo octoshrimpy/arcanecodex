@@ -36,6 +36,8 @@ public class MaterialTrait {
 
     private final ArcaneCodex plugin;
     private final NamespacedKey traitKey;
+    private static final Component ARCANE_CODEX_FOOTER = Component.text("Arcane Codex", NamedTextColor.DARK_GRAY)
+            .decoration(TextDecoration.ITALIC, false);
 
     public MaterialTrait(ArcaneCodex plugin) {
         this.plugin = plugin;
@@ -64,12 +66,17 @@ public class MaterialTrait {
 
         // Add trait lore line
         List<Component> lore = meta.hasLore() ? new ArrayList<>(meta.lore()) : new ArrayList<>();
+        boolean hasFooter = lore.stream().anyMatch(line -> net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
+                .plainText().serialize(line).equals("Arcane Codex"));
+        lore.removeIf(line -> net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
+                .plainText().serialize(line).equals("Arcane Codex"));
         lore.add(Component.empty());
         lore.add(Component.text("⬥ " + trait.name(), trait.color())
                 .decoration(TextDecoration.ITALIC, false)
                 .decoration(TextDecoration.BOLD, true));
         lore.add(Component.text("  " + trait.description(), NamedTextColor.GRAY)
                 .decoration(TextDecoration.ITALIC, false));
+        if (hasFooter) lore.add(ARCANE_CODEX_FOOTER);
         meta.lore(lore);
 
         // Apply attribute modifiers for specific traits

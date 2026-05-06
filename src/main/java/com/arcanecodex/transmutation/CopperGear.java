@@ -48,6 +48,8 @@ public class CopperGear {
 
     /** Custom model data base for copper gear (offset by gear type) */
     private static final int COPPER_CMD_BASE = 3000;
+    private static final Component ARCANE_CODEX_FOOTER = Component.text("Arcane Codex", NamedTextColor.DARK_GRAY)
+            .decoration(TextDecoration.ITALIC, false);
 
     /** Copper gear types and their base vanilla item + stats */
     public enum CopperType {
@@ -162,7 +164,8 @@ public class CopperGear {
         // Lore
         meta.lore(List.of(
                 Component.text("Copper Tier", NamedTextColor.GOLD)
-                        .decoration(TextDecoration.ITALIC, false)
+                        .decoration(TextDecoration.ITALIC, false),
+                ARCANE_CODEX_FOOTER
         ));
 
         // PDC tags

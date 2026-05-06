@@ -23,6 +23,9 @@ import com.arcanecodex.transmutation.CopperGear;
 import com.arcanecodex.transmutation.MaterialLadder;
 import com.arcanecodex.transmutation.MaterialTrait;
 import com.arcanecodex.transmutation.TransmuteHandler;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.*;
@@ -38,6 +41,8 @@ import org.bukkit.plugin.java.JavaPlugin;
 public final class ArcaneCodex extends JavaPlugin {
 
     private static ArcaneCodex instance;
+    private static final Component ARCANE_CODEX_FOOTER = Component.text("Arcane Codex", NamedTextColor.DARK_GRAY)
+            .decoration(TextDecoration.ITALIC, false);
 
     private ConfigManager configManager;
     private LootConfig lootConfig;
@@ -168,6 +173,7 @@ public final class ArcaneCodex extends JavaPlugin {
             meta.displayName(net.kyori.adventure.text.Component.text("Enchanter's Codex",
                             net.kyori.adventure.text.format.NamedTextColor.DARK_PURPLE)
                     .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false));
+            meta.lore(java.util.List.of(ARCANE_CODEX_FOOTER));
             meta.getPersistentDataContainer().set(key("codex"), org.bukkit.persistence.PersistentDataType.BOOLEAN, true);
             codexItem.setItemMeta(meta);
 
@@ -187,11 +193,19 @@ public final class ArcaneCodex extends JavaPlugin {
                             net.kyori.adventure.text.format.NamedTextColor.LIGHT_PURPLE)
                     .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false));
             meta.lore(java.util.List.of(
-                    net.kyori.adventure.text.Component.text("Right-click while holding to extract enchantments",
+                    net.kyori.adventure.text.Component.text("Right-click a Lectern with an enchanted off-hand item",
                                     net.kyori.adventure.text.format.NamedTextColor.GRAY)
-                            .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false)
+                            .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false),
+                    net.kyori.adventure.text.Component.text("Consumes a writable book when extracting",
+                                    net.kyori.adventure.text.format.NamedTextColor.GRAY)
+                            .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false),
+                    ARCANE_CODEX_FOOTER
             ));
             meta.getPersistentDataContainer().set(key("chisel"), org.bukkit.persistence.PersistentDataType.BYTE, (byte) 1);
+            if (meta instanceof org.bukkit.inventory.meta.Damageable damageable) {
+                damageable.setMaxDamage(configManager.getChiselDurability());
+                damageable.setDamage(0);
+            }
             chiselItem.setItemMeta(meta);
 
             ShapedRecipe chiselRecipe = new ShapedRecipe(key("chisel"), chiselItem);
@@ -240,7 +254,8 @@ public final class ArcaneCodex extends JavaPlugin {
             meta.lore(java.util.List.of(
                     net.kyori.adventure.text.Component.text("Required Tier Gem for Mending II",
                                     net.kyori.adventure.text.format.NamedTextColor.GRAY)
-                            .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false)
+                            .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false),
+                    ARCANE_CODEX_FOOTER
             ));
             meta.setEnchantmentGlintOverride(true);
             meta.getPersistentDataContainer().set(key("nether_star_fragment"), org.bukkit.persistence.PersistentDataType.BOOLEAN, true);
@@ -470,13 +485,6 @@ public final class ArcaneCodex extends JavaPlugin {
         deathsReach.setIngredient('S', new RecipeChoice.ExactChoice(arcaneItems.create(ArcaneItems.SOUL_CATALYST)));
         deathsReach.setIngredient('E', Material.ECHO_SHARD);
         getServer().addRecipe(deathsReach);
-
-        ShapedRecipe coordinate = new ShapedRecipe(key("coordinate_rift"), arcaneItems.create(ArcaneItems.COORDINATE_RIFT));
-        coordinate.shape("CPC", "PEP", "CPC");
-        coordinate.setIngredient('C', new RecipeChoice.ExactChoice(arcaneItems.create(ArcaneItems.CATALYST)));
-        coordinate.setIngredient('P', Material.ENDER_PEARL);
-        coordinate.setIngredient('E', Material.ENDER_EYE);
-        getServer().addRecipe(coordinate);
 
         ShapedRecipe unstable = new ShapedRecipe(key("unstable_rift_pearl"), arcaneItems.create(ArcaneItems.UNSTABLE_RIFT_PEARL));
         unstable.shape("FPC", "PXP", "CPF");

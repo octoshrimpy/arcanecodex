@@ -87,6 +87,7 @@ public final class UiSession {
     // ─── Chisel state ───
 
     private ItemStack chiselTarget;
+    private Location chiselLectern;
 
     public ItemStack chiselTarget() {
         return chiselTarget;
@@ -94,6 +95,14 @@ public final class UiSession {
 
     public void setChiselTarget(ItemStack chiselTarget) {
         this.chiselTarget = chiselTarget;
+    }
+
+    public Location chiselLectern() {
+        return chiselLectern;
+    }
+
+    public void setChiselLectern(Location chiselLectern) {
+        this.chiselLectern = chiselLectern;
     }
 
     // ─── Smithing Enchant state ───

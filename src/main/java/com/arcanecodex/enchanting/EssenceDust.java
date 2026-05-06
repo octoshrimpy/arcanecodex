@@ -28,6 +28,8 @@ public class EssenceDust {
 
     private final ArcaneCodex plugin;
     private final NamespacedKey essenceTypeKey;
+    private static final Component ARCANE_CODEX_FOOTER = Component.text("Arcane Codex", NamedTextColor.DARK_GRAY)
+            .decoration(TextDecoration.ITALIC, false);
 
     /** Essence type → display name and color */
     private static final Map<String, EssenceInfo> ESSENCE_TYPES = Map.of(
@@ -66,7 +68,8 @@ public class EssenceDust {
                 Component.text("Enchanting material", NamedTextColor.GRAY)
                         .decoration(TextDecoration.ITALIC, false),
                 Component.text("Used at the Smithing Table", NamedTextColor.DARK_GRAY)
-                        .decoration(TextDecoration.ITALIC, false)
+                        .decoration(TextDecoration.ITALIC, false),
+                ARCANE_CODEX_FOOTER
         ));
 
         // Tag with essence type for identification

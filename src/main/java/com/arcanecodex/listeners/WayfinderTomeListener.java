@@ -124,6 +124,10 @@ public final class WayfinderTomeListener implements Listener {
             return true;
         }
 
+        int pageCount = plugin.getArcaneItems().wayfinderPageCount(tome);
+        int catalystCount = plugin.getArcaneItems().wayfinderCatalystCount(tome);
+        player.sendActionBar(Component.text(
+                "Tome: " + pageCount + "/8 pages  ◆  " + catalystCount + " Catalyst", NamedTextColor.GRAY));
         return false;
     }
 

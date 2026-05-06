@@ -4,6 +4,8 @@ import com.arcanecodex.ArcaneCodex;
 import com.arcanecodex.transmutation.MaterialLadder.Tier;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.ItemStack;
@@ -34,6 +36,8 @@ public class TransmuteHandler {
     private final NamespacedKey originalMaterialKey;
     private final NamespacedKey upgradeTemplateKey;
     private final NamespacedKey downgradeTemplateKey;
+    private static final Component ARCANE_CODEX_FOOTER = Component.text("Arcane Codex", NamedTextColor.DARK_GRAY)
+            .decoration(TextDecoration.ITALIC, false);
 
     /** PDC keys that should NOT be copied during transferProperties */
     private final Set<NamespacedKey> excludedPdcKeys;
@@ -243,7 +247,8 @@ public class TransmuteHandler {
                 net.kyori.adventure.text.Component.text("Iron Block / Gold Block / Diamond Block", net.kyori.adventure.text.format.NamedTextColor.DARK_GRAY)
                         .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false),
                 net.kyori.adventure.text.Component.text("Netherite Ingot", net.kyori.adventure.text.format.NamedTextColor.DARK_GRAY)
-                        .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false)
+                        .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false),
+                ARCANE_CODEX_FOOTER
         ));
         meta.addItemFlags(org.bukkit.inventory.ItemFlag.HIDE_ADDITIONAL_TOOLTIP);
         meta.getPersistentDataContainer().set(upgradeTemplateKey, PersistentDataType.BYTE, (byte) 1);
@@ -276,7 +281,8 @@ public class TransmuteHandler {
                 net.kyori.adventure.text.Component.text("Iron Block / Gold Block / Diamond Block", net.kyori.adventure.text.format.NamedTextColor.DARK_GRAY)
                         .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false),
                 net.kyori.adventure.text.Component.text("Netherite Ingot", net.kyori.adventure.text.format.NamedTextColor.DARK_GRAY)
-                        .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false)
+                        .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false),
+                ARCANE_CODEX_FOOTER
         ));
         meta.addItemFlags(org.bukkit.inventory.ItemFlag.HIDE_ADDITIONAL_TOOLTIP);
         meta.getPersistentDataContainer().set(downgradeTemplateKey, PersistentDataType.BYTE, (byte) 1);

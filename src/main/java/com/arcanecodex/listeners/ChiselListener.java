@@ -8,7 +8,11 @@ import com.arcanecodex.ui.MenuType;
 import com.arcanecodex.ui.UiSession;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockState;
+import org.bukkit.block.Lectern;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -56,16 +60,31 @@ public class ChiselListener implements Listener {
 
         if (!isChisel(mainHand)) return;
         if (!player.hasPermission("arcanecodex.chisel")) {
-            player.sendMessage(Component.text("You don't have permission to use the Chisel.", NamedTextColor.RED));
+            player.sendActionBar(Component.text("You don't have permission to use the Chisel.", NamedTextColor.RED));
             return;
         }
 
         event.setCancelled(true);
 
+        Block clicked = event.getClickedBlock();
+        if (clicked == null || clicked.getType() != Material.LECTERN) {
+            player.sendActionBar(Component.text(
+                    "Use the Chisel on a Lectern with a writable book.",
+                    NamedTextColor.YELLOW));
+            return;
+        }
+
         ItemStack offHand = player.getInventory().getItemInOffHand();
         if (offHand.getType().isAir() || offHand.getEnchantments().isEmpty()) {
-            player.sendMessage(Component.text(
-                    "Hold an enchanted item in your off-hand, then right-click with the Chisel.",
+            player.sendActionBar(Component.text(
+                    "Hold an enchanted item in off-hand, then right-click the Lectern.",
+                    NamedTextColor.YELLOW));
+            return;
+        }
+
+        if (plugin.getConfigManager().doesChiselReturnBook() && !hasWritableBook(clicked)) {
+            player.sendActionBar(Component.text(
+                    "Place a writable book on the Lectern first.",
                     NamedTextColor.YELLOW));
             return;
         }
@@ -73,6 +92,7 @@ public class ChiselListener implements Listener {
         // Store the target in session and open the Chisel GUI
         UiSession session = plugin.getGuiManager().getSessionStore().session(player.getUniqueId());
         session.setChiselTarget(offHand);
+        session.setChiselLectern(clicked.getLocation());
         plugin.getGuiManager().openChisel(player, offHand);
     }
 
@@ -128,6 +148,13 @@ public class ChiselListener implements Listener {
         Enchantment enchant = chosen.getKey();
         int level = chosen.getValue();
 
+        boolean returnsBook = plugin.getConfigManager().doesChiselReturnBook();
+        if (returnsBook && !hasWritableBook(session.chiselLectern())) {
+            player.sendActionBar(Component.text("The Lectern needs a writable book.", NamedTextColor.RED));
+            player.closeInventory();
+            return;
+        }
+
         target.removeEnchantment(enchant);
 
         double roll = ThreadLocalRandom.current().nextDouble();
@@ -135,26 +162,28 @@ public class ChiselListener implements Listener {
         double partialChance = plugin.getConfigManager().getChiselPartialChance();
         String enchantName = ChiselGUI.formatEnchantmentName(enchant);
 
-        if (plugin.getConfigManager().doesChiselReturnBook() && roll < successChance) {
+        if (returnsBook && roll < successChance) {
             ItemStack book = new ItemStack(Material.ENCHANTED_BOOK);
             EnchantmentStorageMeta bookMeta = (EnchantmentStorageMeta) book.getItemMeta();
             bookMeta.addStoredEnchant(enchant, level, true);
             book.setItemMeta(bookMeta);
+            consumeLecternBook(session.chiselLectern());
             giveItem(player, book);
 
-            player.sendMessage(Component.text(
+            player.sendActionBar(Component.text(
                     "Extracted " + enchantName + " " + com.arcanecodex.commands.CodexCommand.toRoman(level),
                     NamedTextColor.GREEN));
 
-        } else if (plugin.getConfigManager().doesChiselReturnBook() && roll < successChance + partialChance && level > 1) {
+        } else if (returnsBook && roll < successChance + partialChance && level > 1) {
             int reducedLevel = level - 1;
             ItemStack book = new ItemStack(Material.ENCHANTED_BOOK);
             EnchantmentStorageMeta bookMeta = (EnchantmentStorageMeta) book.getItemMeta();
             bookMeta.addStoredEnchant(enchant, reducedLevel, true);
             book.setItemMeta(bookMeta);
+            consumeLecternBook(session.chiselLectern());
             giveItem(player, book);
 
-            player.sendMessage(Component.text(
+            player.sendActionBar(Component.text(
                     "The extraction was imprecise... recovered " + enchantName + " " +
                     com.arcanecodex.commands.CodexCommand.toRoman(reducedLevel),
                     NamedTextColor.YELLOW));
@@ -171,8 +200,15 @@ public class ChiselListener implements Listener {
                 giveItem(player, dust);
             }
 
-            player.sendMessage(Component.text(
+            if (returnsBook) {
+                consumeLecternBook(session.chiselLectern());
+            }
+
+            player.sendActionBar(Component.text(
                     "The enchantment shattered! Salvaged " + dustCount + " essence dust.",
+                    NamedTextColor.RED));
+            player.sendMessage(Component.text(
+                    "Enchantment shattered — salvaged " + dustCount + " " + essenceType + " essence",
                     NamedTextColor.RED));
         }
 
@@ -180,10 +216,11 @@ public class ChiselListener implements Listener {
         ItemStack chisel = player.getInventory().getItemInMainHand();
         if (isChisel(chisel) && chisel.getItemMeta() instanceof Damageable damageable) {
             int maxDura = plugin.getConfigManager().getChiselDurability();
-            damageable.setDamage(damageable.getDamage() + 1);
+            damageable.setMaxDamage(maxDura);
+            damageable.setDamage(damageable.getDamage() + level);
             if (damageable.getDamage() >= maxDura) {
                 chisel.setAmount(0);
-                player.sendMessage(Component.text("Your Enchantment Chisel broke!", NamedTextColor.RED));
+                player.sendActionBar(Component.text("Your Enchantment Chisel broke!", NamedTextColor.RED));
             } else {
                 chisel.setItemMeta(damageable);
             }
@@ -207,6 +244,33 @@ public class ChiselListener implements Listener {
         var overflow = player.getInventory().addItem(item);
         for (ItemStack dropped : overflow.values()) {
             player.getWorld().dropItemNaturally(player.getLocation(), dropped);
+        }
+    }
+
+    private boolean hasWritableBook(Location location) {
+        if (location == null || location.getWorld() == null) return false;
+        return hasWritableBook(location.getBlock());
+    }
+
+    private boolean hasWritableBook(Block block) {
+        if (block == null || block.getType() != Material.LECTERN) return false;
+        BlockState state = block.getState();
+        if (!(state instanceof Lectern lectern)) return false;
+        ItemStack book = lectern.getInventory().getItem(0);
+        return book != null && book.getType() == Material.WRITABLE_BOOK;
+    }
+
+    private void consumeLecternBook(Location location) {
+        if (location == null || location.getWorld() == null) return;
+        BlockState state = location.getBlock().getState();
+        if (!(state instanceof Lectern lectern)) return;
+        ItemStack book = lectern.getInventory().getItem(0);
+        if (book == null || book.getType() != Material.WRITABLE_BOOK) return;
+        if (book.getAmount() <= 1) {
+            lectern.getInventory().setItem(0, null);
+        } else {
+            book.setAmount(book.getAmount() - 1);
+            lectern.getInventory().setItem(0, book);
         }
     }
 }

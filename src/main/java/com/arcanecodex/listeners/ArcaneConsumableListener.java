@@ -84,7 +84,7 @@ public class ArcaneConsumableListener implements Listener {
 
         // Pick a weighted random effect
         ArcaneEffect chosen = pickWeightedRandom();
-        player.sendMessage(Component.text(chosen.message(), NamedTextColor.DARK_PURPLE));
+        player.sendActionBar(Component.text(chosen.message(), NamedTextColor.DARK_PURPLE));
         chosen.action().accept(player);
 
         plugin.getAdvancementManager().grant(player, "chaos_consumption");

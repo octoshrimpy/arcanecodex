@@ -205,20 +205,8 @@ public class ConfigManager {
         return config().getInt("teleport.channel_seconds." + key, fallback);
     }
 
-    public int getCoordinateRiftBaseCost() {
-        return config().getInt("teleport.coord_rift.base_cost", 8);
-    }
-
-    public int getCoordinateRiftPer1000BlocksCost() {
-        return config().getInt("teleport.coord_rift.per_1000_blocks", 1);
-    }
-
-    public int getCoordinateRiftCooldownMinutes() {
-        return config().getInt("teleport.coord_rift.cooldown_minutes", 20);
-    }
-
-    public boolean isCoordinateRiftCrossDimension() {
-        return config().getBoolean("teleport.coord_rift.cross_dimension", false);
+    public boolean isDeathReachCrossDimension() {
+        return config().getBoolean("teleport.deaths_reach.cross_dimension", false);
     }
 
     public int getUnstableRiftMinRange() {

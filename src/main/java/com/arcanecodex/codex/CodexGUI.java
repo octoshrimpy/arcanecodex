@@ -10,9 +10,11 @@ import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.BookMeta;
+import org.bukkit.persistence.PersistentDataType;
 
 import java.util.*;
 
@@ -92,6 +94,17 @@ public class CodexGUI {
      * Build the Codex book ItemStack for a player and open it.
      */
     public void openFor(Player player) {
+        NamespacedKey seenKey = plugin.key("codex_seen");
+        if (!player.getPersistentDataContainer().has(seenKey)) {
+            player.getPersistentDataContainer().set(seenKey, PersistentDataType.BYTE, (byte) 1);
+            player.sendMessage(Component.text("New to ArcaneCodex? Run ", NamedTextColor.GRAY)
+                    .decoration(TextDecoration.ITALIC, false)
+                    .append(Component.text("/codex help", NamedTextColor.GOLD)
+                            .decoration(TextDecoration.ITALIC, false)
+                            .clickEvent(ClickEvent.runCommand("/codex help")))
+                    .append(Component.text(" for the basics.", NamedTextColor.GRAY)
+                            .decoration(TextDecoration.ITALIC, false)));
+        }
         ItemStack book = new ItemStack(Material.WRITTEN_BOOK);
         writePages(player, book);
         player.openBook(book);
@@ -143,9 +156,6 @@ public class CodexGUI {
                 pages.add(buildSchoolPage(school, chunks.get(i), i, chunks.size(), codex, registry));
             }
         }
-
-        // Color test page
-        pages.add(buildColorTestPage());
 
         meta.pages(pages);
         codexItem.setItemMeta(meta);
@@ -229,7 +239,6 @@ public class CodexGUI {
                 .append(Component.text("────────────\n", NamedTextColor.GRAY)
                         .decoration(TextDecoration.BOLD, false));
 
-        Random rand = new Random();
         for (EnchantmentData data : enchants) {
             boolean known = codex.knows(data.key());
             int level = codex.getKnownLevel(data.key());
@@ -256,7 +265,7 @@ public class CodexGUI {
                         conflictsSection = conflictsSection
                                 .append(Component.text("\n - ", NamedTextColor.DARK_RED)
                                         .decoration(TextDecoration.ITALIC, false))
-                                .append(conflictNameComponent(conflict, conflictData, codex, rand));
+                                .append(conflictNameComponent(conflict, conflictData, codex));
                     }
                     hoverText = hoverText.append(conflictsSection);
                 }
@@ -270,10 +279,11 @@ public class CodexGUI {
                                 .decoration(TextDecoration.BOLD, false)
                                 .decoration(TextDecoration.ITALIC, false));
             } else {
+                Random enchantRand = new Random(data.key().hashCode());
                 Component magicName = Component.text("◇ ", schoolColor(school))
                         .decoration(TextDecoration.BOLD, false)
                         .decoration(TextDecoration.ITALIC, false)
-                        .append(randomGalactic(registry, rand, schoolColor(school)))
+                        .append(randomGalactic(registry, enchantRand, schoolColor(school)))
                         .append(Component.text("\n"));
                 if (data.locationHint() != null) {
                     magicName = magicName.hoverEvent(HoverEvent.showText(
@@ -284,21 +294,6 @@ public class CodexGUI {
                         .append(Component.text("\n", NamedTextColor.BLACK));
             }
             page = page.append(Component.text("\n", NamedTextColor.BLACK));
-        }
-
-        return page;
-    }
-
-    private Component buildColorTestPage() {
-        Component page = Component.text("[ Colors ]\n", NamedTextColor.BLACK)
-                .decoration(TextDecoration.BOLD, true)
-                .decoration(TextDecoration.ITALIC, false);
-
-        for (NamedTextColor color : NamedTextColor.NAMES.values()) {
-            page = page.append(
-                    Component.text(color.toString() + "\n", color)
-                            .decoration(TextDecoration.BOLD, false)
-                            .decoration(TextDecoration.ITALIC, false));
         }
 
         return page;
@@ -322,7 +317,7 @@ public class CodexGUI {
         return galacticFromTemplate(template, rand, color);
     }
 
-    private Component conflictNameComponent(String conflictKey, EnchantmentData conflictData, PlayerCodex codex, Random rand) {
+    private Component conflictNameComponent(String conflictKey, EnchantmentData conflictData, PlayerCodex codex) {
         if (conflictData == null) {
             return Component.text(conflictKey, NamedTextColor.DARK_RED)
                     .decoration(TextDecoration.ITALIC, false);
@@ -331,7 +326,8 @@ public class CodexGUI {
             return Component.text(conflictData.displayName(), NamedTextColor.DARK_RED)
                     .decoration(TextDecoration.ITALIC, false);
         }
-        return galacticFromTemplate(conflictData.displayName(), rand, schoolColor(conflictData.essenceType()));
+        return galacticFromTemplate(conflictData.displayName(),
+                new Random(conflictKey.hashCode()), schoolColor(conflictData.essenceType()));
     }
 
     private Component galacticFromTemplate(String template, Random rand, NamedTextColor color) {

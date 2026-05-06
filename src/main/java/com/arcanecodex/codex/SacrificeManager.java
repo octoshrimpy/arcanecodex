@@ -52,7 +52,7 @@ public class SacrificeManager {
         double hpCost  = hearts * 2.0;
 
         if (player.getLevel() < xpCost) {
-            player.sendMessage(Component.text(
+            player.sendActionBar(Component.text(
                     "Not enough XP. Ritual requires " + xpCost + " levels (you have " + player.getLevel() + ").",
                     NamedTextColor.RED));
             return false;
@@ -66,7 +66,7 @@ public class SacrificeManager {
 
         if (lethal && newMax > 0) {
             // Would leave player with less than 1 heart but not dead — too risky, refuse
-            player.sendMessage(Component.text(
+            player.sendActionBar(Component.text(
                     "Not enough max hearts. Wait for recovery before performing another ritual.",
                     NamedTextColor.RED));
             return false;
@@ -80,7 +80,7 @@ public class SacrificeManager {
         if (lethal) {
             // The ritual consumes the player's life force entirely
             plugin.getAdvancementManager().grant(player, "ultimate_sacrifice");
-            player.sendMessage(Component.text(
+            player.sendActionBar(Component.text(
                     "The ritual demands everything. You gave your life to the arcane arts.",
                     NamedTextColor.DARK_RED));
             // Kill the player — set health to 0
@@ -98,7 +98,7 @@ public class SacrificeManager {
 
             player.playSound(player.getLocation(),
                     org.bukkit.Sound.ENTITY_PLAYER_HURT_SWEET_BERRY_BUSH, 1.0f, 0.5f);
-            player.sendMessage(Component.text(
+            player.sendActionBar(Component.text(
                     "Sacrifice: -" + xpCost + " XP levels, -" + hearts + " max hearts. Hearts recover over time.",
                     NamedTextColor.DARK_RED));
         }

@@ -26,9 +26,13 @@ public final class WaystoneRegistry {
     }
 
     public void register(Location location, UUID owner) {
+        register(location, owner, null);
+    }
+
+    public void register(Location location, UUID owner, String displayName) {
         WaystoneData data = new WaystoneData(new Location(location.getWorld(),
                 location.getBlockX(), location.getBlockY(), location.getBlockZ()), owner,
-                plugin.getConfigManager().isWaystonePublicDefault());
+                plugin.getConfigManager().isWaystonePublicDefault(), displayName);
         waystones.put(data.key(), data);
         requestSave();
     }
@@ -93,7 +97,8 @@ public final class WaystoneRegistry {
                 String ownerRaw = section.getString(key + ".owner");
                 UUID owner = parseUuid(ownerRaw);
                 boolean isPublic = section.getBoolean(key + ".public", false);
-                waystones.put(key, new WaystoneData(location, owner, isPublic));
+                String displayName = section.getString(key + ".name");
+                waystones.put(key, new WaystoneData(location, owner, isPublic, displayName));
             }
         }
         var discoveredSection = yaml.getConfigurationSection("discovered");
@@ -134,6 +139,7 @@ public final class WaystoneRegistry {
             yaml.set(path + ".z", data.location().getBlockZ());
             yaml.set(path + ".owner", data.owner() == null ? null : data.owner().toString());
             yaml.set(path + ".public", data.isPublic());
+            yaml.set(path + ".name", data.displayName());
         }
         discovered.forEach((player, keys) -> yaml.set("discovered." + player, new ArrayList<>(keys)));
         lastDiscovered.forEach((player, key) -> yaml.set("last_discovered." + player, key));

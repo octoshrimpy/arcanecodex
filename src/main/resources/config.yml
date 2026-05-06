@@ -47,11 +47,7 @@ teleport:
     wayfinder_page: 4
     warpstone: 10
     deaths_reach: 12
-    coord_rift: 15
-  coord_rift:
-    base_cost: 8
-    per_1000_blocks: 1
-    cooldown_minutes: 20
+  deaths_reach:
     cross_dimension: false
   unstable_rift:
     min_range: 2000

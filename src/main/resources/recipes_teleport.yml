@@ -18,7 +18,5 @@ recipes:
     output: arcanecodex:soul_link
   deaths_reach:
     output: arcanecodex:deaths_reach
-  coordinate_rift:
-    output: arcanecodex:coordinate_rift
   unstable_rift_pearl:
     output: arcanecodex:unstable_rift_pearl

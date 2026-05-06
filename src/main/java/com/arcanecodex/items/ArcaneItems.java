@@ -14,6 +14,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public final class ArcaneItems {
@@ -42,8 +43,9 @@ public final class ArcaneItems {
     public static final String ENDER_LINK = "ender_link";
     public static final String SOUL_LINK = "soul_link";
     public static final String DEATHS_REACH = "deaths_reach";
-    public static final String COORDINATE_RIFT = "coordinate_rift";
     public static final String UNSTABLE_RIFT_PEARL = "unstable_rift_pearl";
+    private static final Component ARCANE_CODEX_FOOTER = Component.text("Arcane Codex", NamedTextColor.DARK_GRAY)
+            .decoration(TextDecoration.ITALIC, false);
 
     public ArcaneItems(ArcaneCodex plugin) {
         this.plugin = plugin;
@@ -95,8 +97,6 @@ public final class ArcaneItems {
                     List.of("Bind to a Waystone before death", "Records one death location"));
             case DEATHS_REACH -> item(Material.ECHO_SHARD, id, "Death's Reach", NamedTextColor.DARK_RED, 2208,
                     List.of("Travels to your linked deathpoint", "Requires an active Soul Link"));
-            case COORDINATE_RIFT -> item(Material.COMPASS, id, "Coordinate Rift", NamedTextColor.LIGHT_PURPLE, 2209,
-                    List.of("Teleport to exact coordinates", "Use /codex rift <x> <z> while holding it"));
             case UNSTABLE_RIFT_PEARL -> item(Material.ENDER_PEARL, id, "Unstable Rift Pearl", NamedTextColor.GREEN, 2210,
                     List.of("Random safe teleport", "Lower control, lower precision"));
             default -> null;
@@ -126,16 +126,15 @@ public final class ArcaneItems {
         pdc.set(xKey, PersistentDataType.INTEGER, location.getBlockX());
         pdc.set(yKey, PersistentDataType.INTEGER, location.getBlockY());
         pdc.set(zKey, PersistentDataType.INTEGER, location.getBlockZ());
-        List<Component> lore = meta.hasLore() && meta.lore() != null
-                ? new java.util.ArrayList<>(meta.lore())
-                : new java.util.ArrayList<>();
+        List<Component> lore = loreWithoutFooter(meta);
         lore.removeIf(line -> net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
                 .serialize(line).startsWith("Bound to "));
-        lore.add(0, Component.text("Bound to " + location.getWorld().getName() + " "
+        String label = waystoneLabel(location);
+        lore.add(0, Component.text("Bound to " + (label == null ? location.getWorld().getName() : label) + " "
                         + location.getBlockX() + ", " + (location.getBlockY() + 1) + ", " + location.getBlockZ(),
                 NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false));
         meta.setEnchantmentGlintOverride(true);
-        meta.lore(lore);
+        meta.lore(withFooter(lore));
         item.setItemMeta(meta);
     }
 
@@ -177,14 +176,12 @@ public final class ArcaneItems {
         ItemMeta meta = item.getItemMeta();
         int clamped = Math.max(0, charges);
         meta.getPersistentDataContainer().set(pageChargesKey, PersistentDataType.INTEGER, clamped);
-        List<Component> lore = meta.hasLore() && meta.lore() != null
-                ? new java.util.ArrayList<>(meta.lore())
-                : new java.util.ArrayList<>();
+        List<Component> lore = loreWithoutFooter(meta);
         lore.removeIf(line -> net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
                 .serialize(line).startsWith("Charges: "));
         lore.add(Component.text("Charges: " + clamped + "/3", clamped > 0 ? NamedTextColor.AQUA : NamedTextColor.RED)
                 .decoration(TextDecoration.ITALIC, false));
-        meta.lore(lore);
+        meta.lore(withFooter(lore));
         item.setItemMeta(meta);
     }
 
@@ -351,7 +348,7 @@ public final class ArcaneItems {
                 .decoration(TextDecoration.ITALIC, true));
         lore.add(Component.text("Right-click to browse stored routes", NamedTextColor.GRAY)
                 .decoration(TextDecoration.ITALIC, true));
-        meta.lore(lore);
+        meta.lore(withFooter(lore));
         if (meta instanceof BookMeta bookMeta) {
             bookMeta.setTitle("Wayfinder Tome");
             bookMeta.setAuthor("ArcaneCodex");
@@ -436,12 +433,34 @@ public final class ArcaneItems {
         ItemStack item = new ItemStack(material);
         ItemMeta meta = item.getItemMeta();
         meta.displayName(Component.text(name, color).decoration(TextDecoration.ITALIC, false));
-        meta.lore(lore.stream()
-                .map(line -> Component.text(line, NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, true))
-                .toList());
+        meta.lore(withFooter(lore.stream().<Component>map(line -> Component.text(line, NamedTextColor.GRAY)
+                .decoration(TextDecoration.ITALIC, true))
+                .toList()));
         meta.setCustomModelData(customModelData);
         meta.getPersistentDataContainer().set(idKey, PersistentDataType.STRING, id);
         item.setItemMeta(meta);
         return item;
+    }
+
+    private List<Component> withFooter(List<Component> lore) {
+        List<Component> result = new ArrayList<>(lore == null ? List.of() : lore);
+        result.removeIf(line -> net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
+                .serialize(line).equals("Arcane Codex"));
+        result.add(ARCANE_CODEX_FOOTER);
+        return result;
+    }
+
+    private List<Component> loreWithoutFooter(ItemMeta meta) {
+        List<Component> lore = meta.hasLore() && meta.lore() != null
+                ? new ArrayList<>(meta.lore())
+                : new ArrayList<>();
+        lore.removeIf(line -> net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
+                .serialize(line).equals("Arcane Codex"));
+        return lore;
+    }
+
+    private String waystoneLabel(Location location) {
+        var data = plugin.getWaystoneRegistry().at(location);
+        return data == null ? null : data.displayName();
     }
 }
